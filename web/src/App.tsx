@@ -5,13 +5,15 @@ import { Playground } from "./components/Playground";
 import { Integrations } from "./components/Integrations";
 import { Ingestion } from "./components/Ingestion";
 import { ApiReference } from "./components/ApiReference";
+import { Intelligence } from "./components/Trust";
 
-export type Page = "overview" | "playground" | "integrations" | "ingestion" | "reference";
+export type Page = "overview" | "playground" | "intelligence" | "integrations" | "ingestion" | "reference";
 
 const PAGES: { key: Page; label: string; hint: string }[] = [
   { key: "overview", label: "Overview", hint: "Architecture and live status" },
-  { key: "playground", label: "Playground", hint: "Ask, inspect, compare" },
-  { key: "integrations", label: "Integrations", hint: "Document360, Graph, storage" },
+  { key: "playground", label: "Playground", hint: "Verified answers and receipts" },
+  { key: "intelligence", label: "Intelligence", hint: "Contradictions and drift" },
+  { key: "integrations", label: "Integrations", hint: "Connectors and storage" },
   { key: "ingestion", label: "Ingestion", hint: "Sync jobs and fingerprints" },
   { key: "reference", label: "API reference", hint: "Endpoints from OpenAPI" },
 ];
@@ -48,8 +50,8 @@ export default function App() {
     <>
       <header className="topbar">
         <div className="brand">
-          <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#1e3a8a" /><path d="M9 10h9a4 4 0 0 1 0 8h-4l6 5" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /><path d="M9 10v13" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" /></svg>
-          Knowledge RAG API
+          <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#1e3a8a" /><path d="M8 10l4 13 4-9 4 9 4-13" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          Warrant
           <span className="tag demo">Demo</span>
         </div>
         <span className="spacer" />
@@ -82,18 +84,19 @@ export default function App() {
           )}
           <div className="notice" style={{ marginBottom: 18 }}>
             <div>
-              <strong>Public demo.</strong> Questions are answered from a bundled, fictional sample knowledge base (“Lumen Cloud”) using
-              the production chunking, fingerprinting and rank-fusion code, with deterministic stand-ins for embeddings and the LLM.
-              Integration status reflects real checks made by the server. No credentials are needed and questions are not stored.
+              <strong>Public demo.</strong> Questions are answered from bundled, fictional sample libraries (“Kestrel Payments”,
+              “Lumen Cloud”) using the production chunking, fingerprinting, rank fusion, claim verification, receipt signing and
+              contradiction code, with deterministic stand-ins for embeddings and the LLM. No credentials are needed and questions are not stored.
             </div>
           </div>
           {page === "overview" && <Overview status={status} go={go} />}
           {page === "playground" && <Playground collections={collections} />}
+          {page === "intelligence" && <Intelligence />}
           {page === "integrations" && <Integrations status={status} collections={collections} />}
           {page === "ingestion" && <Ingestion />}
           {page === "reference" && <ApiReference status={status} />}
           <footer className="foot">
-            FastAPI · PostgreSQL + pgvector · Document360 API · Microsoft Graph · S3. Sample content is fictional.
+            Warrant · verified, receipted answers from your own documents · PostgreSQL + pgvector · Ed25519 receipts · MCP. Sample content is fictional.
           </footer>
         </main>
       </div>

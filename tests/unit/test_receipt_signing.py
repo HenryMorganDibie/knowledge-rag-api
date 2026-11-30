@@ -45,3 +45,14 @@ def test_rotation_keeps_old_receipts_verifiable(monkeypatch):
 def test_public_key_endpoint_is_unauthenticated(client):
     body = client.get("/v1/receipts/public-keys").json()
     assert body["keys"][0]["crv"] == "Ed25519" and body["payload_version"] == "warrant.receipt.v1"
+
+
+def test_production_never_signs_with_a_key_derived_from_the_default_secret(monkeypatch):
+    monkeypatch.setattr(settings, "SECRET_KEY", "change-me-in-production")
+    monkeypatch.setattr(settings, "RECEIPT_SIGNING_KEY", "")
+    monkeypatch.setattr(settings, "APP_ENV", "development")
+    derived = signing.signing_key().key_id
+    monkeypatch.setattr(settings, "APP_ENV", "production")
+    assert signing.signing_key().key_id != derived           # attacker-computable key is never used
+    sig, kid = signing.sign(PAYLOAD)
+    assert signing.verify_signature(PAYLOAD, sig) == (True, kid)

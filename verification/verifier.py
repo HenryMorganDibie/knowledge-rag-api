@@ -194,6 +194,38 @@ async def judge_llm(claims: List[Claim], chunks: List[dict]) -> bool:
     return True
 
 
+def apply_policy(claims: List[Claim], mode: str, answer_text: str) -> tuple[str, str]:
+    """Returns (status, final answer text) for the verification policy."""
+    judged = [c for c in claims if c.status != "trivial"]
+    supported = [c for c in judged if c.status == "supported"]
+    if mode == "strict":
+        kept = [c for c in claims if c.status in ("supported", "trivial")]
+        if not supported:
+            status, final = "abstained", ""
+        else:
+            status = "verified" if len(supported) == len(judged) else "partial"
+            final = " ".join(c.raw for c in kept)
+    else:
+        # Annotate never withholds the answer; the labels carry the judgement.
+        final = answer_text.strip()
+        if not judged:
+            status = "abstained" if not final else "unverified"
+        elif len(supported) == len(judged):
+            status = "verified"
+        else:
+            status = "partial" if supported else "unverified"
+    return status, final
+
+
+def verify_lexical(answer_text: str, chunks: List[dict], mode: str = "strict") -> Verification:
+    """Synchronous deterministic verification (used by the demo engine)."""
+    claims = split_claims(answer_text)
+    for c in claims:
+        judge_lexical(c, chunks, settings.VERIFIER_LEXICAL_THRESHOLD)
+    status, final = apply_policy(claims, mode, answer_text)
+    return Verification(status=status, mode=mode, verifier="lexical", claims=claims, answer=final)
+
+
 def _resolve_verifier(requested: Optional[str], generative: bool) -> str:
     choice = (requested or settings.VERIFIER).lower()
     if choice == "auto":
@@ -225,22 +257,5 @@ async def verify(answer_text: str, chunks: List[dict], *, mode: Optional[str] = 
             if c.status == "pending":
                 judge_lexical(c, chunks, threshold)
 
-    judged = [c for c in claims if c.status != "trivial"]
-    supported = [c for c in judged if c.status == "supported"]
-    if mode == "strict":
-        kept = [c for c in claims if c.status in ("supported", "trivial")]
-        if not supported:
-            status, final = "abstained", ""
-        else:
-            status = "verified" if len(supported) == len(judged) else "partial"
-            final = " ".join(c.raw for c in kept)
-    else:
-        # Annotate never withholds the answer; the labels carry the judgement.
-        final = answer_text.strip()
-        if not judged:
-            status = "abstained" if not final else "unverified"
-        elif len(supported) == len(judged):
-            status = "verified"
-        else:
-            status = "partial" if supported else "unverified"
+    status, final = apply_policy(claims, mode, answer_text)
     return Verification(status=status, mode=mode, verifier=label, claims=claims, answer=final)

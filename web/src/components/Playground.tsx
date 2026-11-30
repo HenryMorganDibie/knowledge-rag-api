@@ -10,6 +10,7 @@ import {
 } from "../api";
 import { ErrorNotice, ExchangeInspector, Skeleton, StatusLine, Tabs } from "./common";
 import { SourceDrawer } from "./SourceDrawer";
+import { ReceiptPanel, VerificationBadge } from "./Trust";
 
 const MAX_QUERY = 500;
 const MODES: { key: RetrievalMode; label: string; hint: string }[] = [
@@ -18,7 +19,7 @@ const MODES: { key: RetrievalMode; label: string; hint: string }[] = [
   { key: "keyword", label: "Keyword only", hint: "BM25 full-text only" },
 ];
 
-type ResultTab = "answer" | "passages" | "trace" | "compare" | "http";
+type ResultTab = "answer" | "receipt" | "passages" | "trace" | "compare" | "http";
 
 function AnswerText({ text, onCite }: { text: string; onCite: (n: number) => void }) {
   const parts: ReactNode[] = [];
@@ -167,7 +168,7 @@ function Compare({ results, loading, onRun }: {
 
 export function Playground({ collections }: { collections: Exchange<CollectionsResponse> | null }) {
   const list = collections?.data?.collections ?? [];
-  const [collectionId, setCollectionId] = useState<CollectionId>("lumen-developer-docs");
+  const [collectionId, setCollectionId] = useState<CollectionId>("kestrel-compliance");
   const [query, setQuery] = useState("");
   const [mode, setMode] = useState<RetrievalMode>("hybrid");
   const [topK, setTopK] = useState(5);
@@ -228,8 +229,9 @@ export function Playground({ collections }: { collections: Exchange<CollectionsR
       <div className="page-head">
         <h1>API playground</h1>
         <p>
-          Ask a question against a sample collection. The request goes to <code>POST /demo/ask</code>, which retrieves passages,
-          fuses rankings, enforces ACLs, and returns an extractive answer with citations. Every number shown is computed by the backend.
+          Ask a question against a sample collection. <code>POST /demo/ask</code> retrieves passages, fuses rankings, enforces ACLs,
+          answers with a citation after every sentence, verifies each claim against its source, and returns a signed receipt.
+          Every number shown is computed by the backend.
         </p>
       </div>
 
@@ -238,7 +240,7 @@ export function Playground({ collections }: { collections: Exchange<CollectionsR
           <label className="field">
             Collection
             <select value={collectionId} onChange={(e) => { setCollectionId(e.target.value as CollectionId); setEx(null); setCompare(null); }}>
-              {(list.length ? list : [{ id: "lumen-developer-docs", name: "Lumen Cloud Developer Docs" }, { id: "lumen-it-operations", name: "Lumen IT Operations Library" }])
+              {(list.length ? list : [{ id: "kestrel-compliance", name: "Kestrel Payments Compliance Library" }, { id: "lumen-developer-docs", name: "Lumen Cloud Developer Docs" }, { id: "lumen-it-operations", name: "Lumen IT Operations Library" }])
                 .map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </label>
@@ -268,7 +270,7 @@ export function Playground({ collections }: { collections: Exchange<CollectionsR
             maxLength={MAX_QUERY + 50}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void ask(query); }}
-            placeholder="e.g. What happens when I exceed the rate limit?"
+            placeholder="e.g. When must a suspicious activity report be filed?"
             aria-invalid={!!validation}
             aria-describedby="q-help"
           />
@@ -303,6 +305,7 @@ export function Playground({ collections }: { collections: Exchange<CollectionsR
               onChange={setTab}
               tabs={[
                 { key: "answer", label: "Answer" },
+                { key: "receipt", label: "Verification & receipt" },
                 { key: "passages", label: `Passages${data ? ` (${data.retrieval.chunks.length})` : ""}` },
                 { key: "trace", label: "Retrieval trace" },
                 { key: "compare", label: "Compare modes" },
@@ -312,6 +315,7 @@ export function Playground({ collections }: { collections: Exchange<CollectionsR
             {!ex.ok && tab !== "http" && <ErrorNotice message={ex.error ?? "Unknown error"} />}
             {data && tab === "answer" && (
               <div>
+                <div style={{ marginBottom: 8 }}><VerificationBadge v={data.verification} /></div>
                 {data.grounded ? <AnswerText text={data.answer} onCite={openCitation} /> : (
                   <div className="notice warn"><div><strong>No grounded answer.</strong> {data.answer}</div></div>
                 )}
@@ -332,6 +336,7 @@ export function Playground({ collections }: { collections: Exchange<CollectionsR
                 )}
               </div>
             )}
+            {data && tab === "receipt" && <ReceiptPanel verification={data.verification} receipt={data.receipt} />}
             {data && tab === "passages" && <Passages r={data.retrieval} onOpen={(doc, chunk) => setDrawer({ doc, chunk })} />}
             {data && tab === "trace" && <Trace r={data.retrieval} />}
             {tab === "compare" && <Compare results={compare} loading={comparing} onRun={runCompare} />}

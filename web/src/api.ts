@@ -1,11 +1,11 @@
-// Typed client for the Knowledge RAG API. Types mirror the backend Pydantic models
+// Typed client for the Warrant API demo endpoints. Types mirror the backend Pydantic models
 // in api/routes/demo.py and the dict shapes returned by core/integrations.py.
 
 const configured = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim();
 export const API_BASE: string = (configured || (import.meta.env.DEV ? "http://localhost:8000" : "")).replace(/\/$/, "");
 export const API_CONFIGURED = API_BASE !== "";
 
-export type CollectionId = "lumen-developer-docs" | "lumen-it-operations";
+export type CollectionId = "kestrel-compliance" | "lumen-developer-docs" | "lumen-it-operations";
 export type RetrievalMode = "hybrid" | "vector" | "keyword";
 export type SyncScenario = "unchanged" | "upstream_edit" | "auth_failure";
 export type IntegrationState = "connected" | "disconnected" | "unavailable" | "demo";
@@ -43,7 +43,7 @@ export interface DemoDocumentSummary {
 export interface DemoCollection {
   id: CollectionId;
   name: string;
-  source_type: "document360" | "sharepoint";
+  source_type: string;
   description: string;
   simulated_origin: string;
   sample_questions: string[];
@@ -121,8 +121,64 @@ export interface AnswerResponse {
   citations: Citation[];
   chunks_used: number;
   model: string;
+  verification: Verification;
+  receipt: Receipt;
   retrieval: RetrievalResponse;
   latency_ms: number;
+}
+
+export interface Claim {
+  index: number;
+  text: string;
+  citations: number[];
+  status: "supported" | "unsupported" | "uncited" | "trivial" | "pending";
+  score: number;
+  reason: string;
+}
+
+export interface Verification {
+  status: "verified" | "partial" | "unverified" | "abstained";
+  mode: string;
+  verifier: string;
+  claims_total: number;
+  claims_supported: number;
+  claims: Claim[];
+}
+
+export interface Receipt {
+  id: string;
+  issued_at: string;
+  key_id: string;
+  signature: string;
+  payload: Record<string, unknown> & { citations: { index: number; content_hash: string; external_id: string }[] };
+}
+
+export interface ReceiptCheck {
+  mode: "demo";
+  signature_valid: boolean;
+  key_id: string | null;
+  scenario: "current" | "upstream_edit";
+  current: boolean | null;
+  stale_citations?: number;
+  citations: { index: number; document_title: string; current: boolean; cited_text: string | null;
+               replaced_by?: string | null; change_summary?: string | null }[];
+}
+
+export interface Contradiction {
+  kind: "numeric" | "polarity";
+  similarity: number;
+  unit: string | null;
+  values: [string, string];
+  explanation: string;
+  a: { document_title: string; section_path: string; sentence: string };
+  b: { document_title: string; section_path: string; sentence: string };
+}
+
+export interface ContradictionsResponse {
+  mode: "demo";
+  collection_id: CollectionId;
+  passages_examined: number;
+  contradictions: Contradiction[];
 }
 
 export interface DocumentChunk {
@@ -167,7 +223,7 @@ export interface SyncJob {
   job_id: string;
   mode: "demo";
   collection_id: CollectionId;
-  source_type: "document360" | "sharepoint";
+  source_type: string;
   scenario: SyncScenario;
   status: "completed" | "failed";
   started_at: string;

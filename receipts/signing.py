@@ -53,7 +53,16 @@ class SigningKey:
 
 
 @lru_cache(maxsize=4)
-def _load(seed_b64: str, secret: str) -> SigningKey:
+def _load(seed_b64: str, secret: str, unsafe_default: bool = False) -> SigningKey:
+    if not seed_b64 and unsafe_default:
+        # A key derived from the public default secret could be recomputed by anyone, so receipts could be
+        # forged. Use a random per-process key instead: receipts stay unforgeable, but they will not verify
+        # after a restart until SECRET_KEY or RECEIPT_SIGNING_KEY is set.
+        import os
+        logger.error("SECRET_KEY is the default and RECEIPT_SIGNING_KEY is unset: signing receipts with an "
+                     "ephemeral key. Set RECEIPT_SIGNING_KEY for receipts that verify across restarts.")
+        private = Ed25519PrivateKey.from_private_bytes(os.urandom(32))
+        return SigningKey(private=private, key_id=key_id_for(private.public_key()), derived=False)
     if seed_b64:
         seed = base64.b64decode(seed_b64)
         if len(seed) != 32:
@@ -68,7 +77,8 @@ def _load(seed_b64: str, secret: str) -> SigningKey:
 
 
 def signing_key() -> SigningKey:
-    return _load(settings.RECEIPT_SIGNING_KEY.strip(), settings.SECRET_KEY)
+    unsafe = settings.APP_ENV == "production" and settings.using_default_secret
+    return _load(settings.RECEIPT_SIGNING_KEY.strip(), settings.SECRET_KEY, unsafe)
 
 
 def sign(payload: dict) -> tuple[str, str]:

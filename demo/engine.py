@@ -30,7 +30,11 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 from ingestion.processors.chunker import StructureAwareChunker
+from analysis.contradictions import find_contradictions
+from core.text import content_hash, normalise, sha256_hex
 from orchestrator import extractive
+from receipts.signing import PAYLOAD_VERSION, sign, verify_signature
+from verification.verifier import verify_lexical
 from retrieval.hybrid_retriever import RetrievedChunk, _reciprocal_rank_fusion
 from storage.s3_client import compute_fingerprint
 
@@ -363,14 +367,22 @@ def answer(collection_id: str, query: str, top_k: int = 5, mode: str = "hybrid")
             })
         picked.append((cited[chunk["chunk_id"]], p.text))
 
+    verification = None
     if picked:
         answer_text = " ".join(f"{u} [{i}]" for i, u in picked)
         grounded = True
+        by_index = {cited[c["chunk_id"]]: c for c in evidence if c["chunk_id"] in cited}
+        ordered = [by_index[i] for i in sorted(by_index)]
+        verification = verify_lexical(answer_text, ordered).summary()
     else:
         answer_text = ("The sample knowledge base does not contain information that answers this question. "
                        "Try one of the suggested questions for this collection.")
         grounded = False
 
+    if verification is None:
+        verification = {"status": "abstained", "mode": "strict", "verifier": "lexical", "claims_total": 0,
+                        "claims_supported": 0, "claims": []}
+    receipt = sign_demo_receipt(collection_id, query, answer_text if grounded else "", verification, citations)
     return {
         "mode": "demo",
         "answer": answer_text,
@@ -378,9 +390,97 @@ def answer(collection_id: str, query: str, top_k: int = 5, mode: str = "hybrid")
         "citations": citations,
         "chunks_used": len(citations),
         "model": "extractive-demo (no LLM)",
+        "verification": verification,
+        "receipt": receipt,
         "retrieval": retrieval,
         "latency_ms": round((time.perf_counter() - started) * 1000, 2),
     }
+
+
+# --------------------------------------------------------------------------- receipts, drift, contradictions
+
+def _chunk_by_id(collection_id: str) -> Dict[str, DemoChunk]:
+    return {c.chunk_id: c for c in get_demo_store().collections[collection_id].chunks}
+
+
+def sign_demo_receipt(collection_id: str, query: str, answer_text: str, verification: dict, citations: List[dict]) -> dict:
+    """A real Ed25519-signed receipt in the production format, marked as demo and never stored."""
+    store = get_demo_store()
+    coll = store.collections[collection_id]
+    chunks = _chunk_by_id(collection_id)
+    issued = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    payload = {
+        "v": PAYLOAD_VERSION, "environment": "demo", "receipt_id": "rcpt_demo_" + uuid.uuid4().hex[:20],
+        "tenant_id": "demo", "collection_id": collection_id, "issued_at": issued,
+        "query_sha256": sha256_hex(normalise(query)), "answer_sha256": sha256_hex(normalise(answer_text)),
+        "verification": {k: verification[k] for k in ("status", "mode", "verifier", "claims_total", "claims_supported")},
+        "model": "extractive-demo",
+        "principal": {"kind": "anonymous", "subject_ref": None, "acl_groups": []},
+        "citations": [{
+            "index": c["index"], "source_id": c["document_id"], "external_id": c["document_id"],
+            "revision_id": f"rev1-{coll.documents[c['document_id']].fingerprint[:16]}", "revision_number": 1,
+            "chunk_id": c["chunk_id"], "content_hash": content_hash(chunks[c["chunk_id"]].content),
+        } for c in citations],
+    }
+    signature, key_id = sign(payload)
+    return {"id": payload["receipt_id"], "issued_at": issued, "key_id": key_id, "signature": signature,
+            "payload": payload}
+
+
+def _revised_passages(doc: DemoDocument) -> Dict[str, DemoChunk]:
+    html = doc.upstream_revision["html"] if doc.upstream_revision else doc.html
+    fp = compute_fingerprint(html.encode("utf-8"))
+    return {content_hash(c.content): c for c in _chunk_document(doc.id, doc.title, html, doc.acl_groups, fp)}
+
+
+def check_demo_receipt(payload: dict, signature: str, key_id: Optional[str], scenario: str) -> dict:
+    """
+    Verify a demo receipt's signature, then its currency against the library
+    as it is now ("current") or after the pending upstream revisions are
+    published ("upstream_edit"): the drift simulation.
+    """
+    valid, kid = verify_signature(payload, signature, key_id)
+    result = {"signature_valid": valid, "key_id": kid, "scenario": scenario, "current": None, "citations": []}
+    if not valid or payload.get("tenant_id") != "demo":
+        return result
+    store = get_demo_store()
+    coll = store.collections.get(payload.get("collection_id", ""))
+    if coll is None:
+        return result
+    chunks = {c.chunk_id: c for c in coll.chunks}
+    stale = 0
+    for cite in payload.get("citations", []):
+        doc = coll.documents.get(cite["source_id"])
+        if doc is None:
+            continue
+        if scenario == "upstream_edit":
+            passages = _revised_passages(doc)
+        else:
+            passages = {content_hash(c.content): c for c in coll.chunks if c.document_id == doc.id}
+        still_there = cite["content_hash"] in passages
+        entry = {"index": cite["index"], "document_title": doc.title, "current": still_there,
+                 "cited_text": chunks[cite["chunk_id"]].content if cite["chunk_id"] in chunks else None}
+        if not still_there:
+            stale += 1
+            old = chunks.get(cite["chunk_id"])
+            # Show the passage that replaced it: same section in the new revision.
+            replacement = next((c for c in passages.values() if old and c.section_path == old.section_path), None)
+            entry["replaced_by"] = replacement.content if replacement else None
+            entry["change_summary"] = (doc.upstream_revision or {}).get("change_summary")
+        result["citations"].append(entry)
+    result["current"] = stale == 0
+    result["stale_citations"] = stale
+    return result
+
+
+def contradictions(collection_id: str) -> dict:
+    coll = get_demo_store().collections[collection_id]
+    chunks = [{"chunk_id": c.chunk_id, "source_id": c.document_id, "content": c.content, "chunk_type": c.chunk_type,
+               "section_path": c.section_path, "heading": c.heading,
+               "document_title": coll.documents[c.document_id].title}
+              for c in _visible_chunks(coll)]
+    return {"mode": "demo", "collection_id": collection_id, "passages_examined": len(chunks),
+            "contradictions": find_contradictions(chunks)}
 
 
 # --------------------------------------------------------------------------- ingestion

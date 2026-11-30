@@ -1,389 +1,285 @@
-# Knowledge RAG API
+# Warrant
 
-Production-grade Retrieval-Augmented Generation backend for internal technical knowledge bases.
+**Answers you can audit.** Warrant is a knowledge intelligence API for compliance teams. It answers questions from an
+organisation's own policies, procedures and regulatory material, verifies every sentence against the passage it cites,
+issues a signed receipt that pins the exact document revisions used, and flags past answers the moment a cited policy changes.
 
-Ingests content from **Document360** and **SharePoint**, processes text, tables, and images, stores embeddings in **Aurora PostgreSQL with pgvector**, and exposes a clean API for retrieval, grounded answer generation, feedback, and diagnostics.
+Built for regulated organisations first (fintechs, insurers, payment institutions), and the same engine serves law firms
+(matter-scoped knowledge, iManage and NetDocuments) and schools (handbooks, accreditation evidence, Canvas).
 
 ---
 
-## Live Demo
+## Why it is different
+
+| | Typical RAG API | Warrant |
+|---|---|---|
+| Citations | A list of sources at the end | A citation after every sentence, each one **verified** against its source; unsupported sentences are removed |
+| When evidence is missing | Answers anyway | **Abstains**, and receipts the abstention |
+| Audit trail | Logs, maybe | **Ed25519-signed receipt** per answer: query and answer hashes, verdicts, caller, ACL groups, and the content hash of every cited passage, verifiable offline |
+| Documents change | Old answers silently go out of date | **Drift detection** per passage: only answers whose cited passage changed are marked stale, with a signed webhook |
+| Conflicting policies | Invisible | **Contradiction detection** across documents (numbers, deadlines, negation) |
+| Agents | Raw API keys | **MCP server**; agents act with end-user tokens and see only what that user may see |
+| Independent proof | None | Receipts batched into Merkle roots and **anchored on Solana** |
+| Selling knowledge | Not possible | **x402 paid endpoints**: agents buy single verified answers in USDC, charged only when an answer is given |
+
+## Live demo
 
 | | URL |
 |---|---|
-| Interactive demo (frontend) | https://knowledge-rag-api-demo.vercel.app |
-| API (FastAPI) | https://knowledge-rag-api.vercel.app |
-| Swagger UI / ReDoc | https://knowledge-rag-api.vercel.app/docs · https://knowledge-rag-api.vercel.app/redoc |
-| Integration status (live checks) | https://knowledge-rag-api.vercel.app/health/integrations |
+| Interactive demo | https://knowledge-rag-api-demo.vercel.app |
+| API, Swagger UI, ReDoc | https://knowledge-rag-api.vercel.app · `/docs` · `/redoc` |
 
-The public deployment runs in **demo mode**: no database, embedding key or connector credentials are configured, and the status
-endpoint reports each of those integrations as `unavailable` rather than pretending they are connected. Visitors query a bundled,
-fictional sample knowledge base through `/demo/*`, which runs the production chunker, SHA-256 fingerprinting and Reciprocal Rank
-Fusion code with deterministic stand-ins for embeddings, BM25 and the LLM (see [Demo mode](#demo-mode)).
+The public deployment runs in demo mode over bundled, fictional libraries ("Kestrel Payments" compliance library, "Lumen
+Cloud" docs). Demo answers use the production chunker, rank fusion, claim verifier, receipt signer and contradiction
+detector, with deterministic stand-ins for embeddings and the LLM. Try: ask *"How quickly do we acknowledge a complaint?"*,
+open **Verification & receipt**, then **Simulate a policy change** to watch the receipt go stale. The **Intelligence** page
+finds the retention-period conflict between the data retention schedule and a regulatory bulletin.
 
-![Knowledge RAG API Swagger UI](docs/images/swagger-ui.jpg)
+![A verified answer, its signed receipt, and the drift simulation](docs/images/warrant-receipt-drift.png)
 
 ---
 
 ## Architecture
 
 ```
-                    ┌─────────────────────────────────────────────┐
-                    │              Ingestion Layer                 │
-                    │                                              │
-    Document360 ───▶│  Connector → Fingerprint Check → Chunker   │
-    SharePoint  ───▶│  → Image Describer → Embedder → S3 Upload  │
-                    │  → Atomic Publish to Aurora PostgreSQL       │
-                    └────────────────────┬────────────────────────┘
-                                         │
-                    ┌────────────────────▼────────────────────────┐
-                    │           Aurora PostgreSQL + pgvector       │
-                    │                                              │
-                    │  document_sources  (canonical registry)      │
-                    │  document_revisions (immutable audit trail)  │
-                    │  document_chunks   (embeddings + BM25 GIN)   │
-                    │  feedback_logs     (thumbs up/down)          │
-                    │  ingestion_jobs    (run audit)               │
-                    └────────────────────┬────────────────────────┘
-                                         │
-                    ┌────────────────────▼────────────────────────┐
-                    │              Retrieval Layer                 │
-                    │                                              │
-                    │  Vector Search (HNSW cosine) +              │
-                    │  Full-Text (tsvector/ts_rank, BM25-style) + │
-                    │  RRF Merge + ACL Filter + Cross-Encoder     │
-                    └────────────────────┬────────────────────────┘
-                                         │
-                    ┌────────────────────▼────────────────────────┐
-                    │                  APIs (FastAPI)              │
-                    │                                              │
-                    │  POST /retrieve   Hybrid search + ACL       │
-                    │  POST /ask        Grounded answer + citations│
-                    │  POST /feedback   Thumbs up/down capture    │
-                    │  POST /debug/trace Full retrieval trace      │
-                    │  POST /ingest/*   Trigger ingestion sync     │
-                    └─────────────────────────────────────────────┘
+  Sources                     Ingestion                         Storage (PostgreSQL + pgvector)
+  SharePoint, Confluence,     parse PDF/DOCX/MD/HTML            tenants, api_keys
+  Drive, Box, Notion,   ───▶  (headings, tables, pages)   ───▶  document_sources / revisions / chunks
+  Canvas, iManage,            fingerprint, chunk, embed         answer_receipts + receipt_citations
+  NetDocuments, Federal       atomic publish + passage diff     drift_events, webhook outbox
+  Register, RSS, uploads      ──▶ drift hook (same txn)         row-level security on every tenant table
+                                                                          │
+  Answers                                                                 ▼
+  retrieve (vector + full text, RRF, ACL, tenant) ─▶ answer (OpenAI | Anthropic | extractive)
+  ─▶ verify each claim ─▶ strict/annotate policy ─▶ signed receipt ─▶ Merkle batch ─▶ Solana memo
+
+  Surfaces: REST /v1 · MCP /mcp · Python and TypeScript SDKs · webhooks · x402 /v1/paid
 ```
-
----
-
-## Key Design Decisions
-
-### Fingerprint-Based Change Detection
-Every document is SHA-256 fingerprinted on raw content before any processing begins. Unchanged documents are skipped entirely — no re-chunking, no re-embedding, no S3 writes. This keeps incremental syncs fast even at scale.
-
-### Atomic Chunk Publishing
-Old chunks are deleted and new chunks inserted in a single database transaction. There is no window where a query can return a mix of stale and fresh chunks for the same document. This is the most critical correctness guarantee in the system.
-
-### Structure-Aware Chunking
-The chunker walks the HTML DOM rather than splitting on raw character count. Every chunk carries its full `section_path` (e.g. `"Setup > Installation > Windows"`) and `heading` so retrieval context is never lost. Tables are serialized to markdown. Images are described by GPT-4o vision so diagrams and screenshots are searchable.
-
-### Hybrid Retrieval with RRF
-Vector search and BM25 full-text search run in parallel. Results are merged using Reciprocal Rank Fusion — chunks appearing in both ranked lists get a significant boost. A cross-encoder reranker (sentence-transformers) handles final precision ordering.
-
-### ACL Filtering
-Every chunk stores the ACL groups from its source document. The retrieval layer filters chunks at query time and **fails closed**: a caller who supplies no groups sees public chunks only, and a caller with groups sees public chunks plus chunks sharing a group. ACL bleed is covered by unit tests (`tests/unit/test_acl.py`) and by a PostgreSQL-backed test (`tests/integration/test_acl_postgres.py`, runs when `TEST_DATABASE_URL` is set).
-
-> **Trust boundary:** `acl_groups` in a request body is honoured **only** for callers presenting the service key (`X-API-Key`), i.e. a trusted gateway that has itself authenticated the end user. Anonymous callers are always restricted to public chunks, whatever groups they send. For multi-user production use, derive groups from verified JWT/SSO claims at that gateway; this API does not implement end-user authentication itself.
-
-### Raw Document Storage
-Raw source files and chunk artifacts are written to S3 (or MinIO) before the database commit, keyed by source, document and revision. `storage/s3_client.py` provides `generate_presigned_url` for time-limited access; `/ask` citations currently return chunk IDs, section paths and excerpts, not presigned URLs.
-
----
-
-## Project Structure
-
-```
-knowledge-rag-api/
-├── api/
-│   ├── main.py                  # FastAPI app + lifespan
-│   ├── middleware.py            # Size/timeout limits, security headers, opaque errors
-│   └── routes/
-│       ├── health.py            # Liveness, readiness, live integration checks
-│       ├── demo.py              # Public demo endpoints (sample data)
-│       ├── ingest.py            # Ingestion triggers
-│       ├── retrieval.py         # Hybrid search endpoint
-│       ├── orchestrator.py      # Grounded answer endpoint
-│       ├── feedback.py          # Thumbs up/down capture
-│       └── debug.py             # Retrieval trace endpoint
-├── core/
-│   ├── config.py                # All settings via env vars
-│   ├── database.py              # Async SQLAlchemy + pgvector init
-│   ├── models.py                # ORM models
-│   ├── integrations.py          # Real read-only health checks per integration
-│   ├── security.py              # API key, rate limiting, server-side ACL resolution
-│   └── logger.py                # CloudWatch-friendly JSON logger
-├── demo/
-│   ├── engine.py                # Demo index, retrieval, extractive answers, sandboxed sync
-│   └── corpus/                  # Fictional sample documents + manifest
-├── web/                         # Vite + React + TypeScript demo frontend
-├── ingestion/
-│   ├── pipeline.py              # Core ingestion with atomic publish
-│   ├── connectors/
-│   │   ├── document360.py       # Document360 REST API connector
-│   │   └── sharepoint.py        # Microsoft Graph / SharePoint connector
-│   └── processors/
-│       ├── chunker.py           # Structure-aware HTML chunker
-│       ├── embedder.py          # OpenAI batch embedding
-│       └── image_describer.py   # GPT-4o vision image description
-├── retrieval/
-│   └── hybrid_retriever.py      # Vector + BM25 + RRF + reranking
-├── orchestrator/
-│   └── answer_engine.py         # Grounded LLM answer generation
-├── storage/
-│   └── s3_client.py             # S3/MinIO abstraction + presigned URLs
-├── tests/
-│   ├── unit/
-│   │   ├── test_chunker.py
-│   │   ├── test_fingerprint.py
-│   │   └── test_retriever.py
-│   └── integration/
-│       └── test_pipeline.py
-├── docs/
-│   └── images/
-│       └── swagger-ui.jpg       # Live API screenshot
-├── docker-compose.yml           # PostgreSQL + pgvector + MinIO
-├── Dockerfile
-├── requirements.txt
-├── alembic.ini
-└── .env.example
-```
-
----
 
 ## Quickstart
 
-### Option A — GitHub Codespaces (Recommended)
-
-The fastest way to run the full stack with zero local setup.
-
-1. Click the green **Code** button on this repo → **Codespaces** tab → **Create codespace on main**
-2. Wait ~60 seconds for the environment to load, then in the terminal:
-
 ```bash
-cp .env.example .env
-# Open .env and add your OPENAI_API_KEY
+git clone https://github.com/HenryMorganDibie/knowledge-rag-api.git && cd knowledge-rag-api
+cp .env.example .env            # set SECRET_KEY and SERVICE_API_KEY
+docker-compose up db -d         # PostgreSQL 16 + pgvector
+python -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt
+EMBEDDING_PROVIDER=local LLM_PROVIDER=extractive RERANKER_ENABLED=false uvicorn api.main:app --reload
 ```
 
-3. Start the database and MinIO storage:
+`EMBEDDING_PROVIDER=local LLM_PROVIDER=extractive` runs fully offline with no API keys. Use `openai` or `anthropic` for
+neural embeddings and generated answers.
 
 ```bash
-docker-compose up db minio -d
+# 1. Onboard a tenant (platform key). The response contains its first wrt_ API key, shown once.
+curl -s -X POST localhost:8000/v1/admin/tenants -H "X-API-Key: $SERVICE_API_KEY" \
+  -H 'Content-Type: application/json' -d '{"slug": "kestrel", "name": "Kestrel Payments"}'
+
+# 2. Upload a policy (PDF, DOCX, HTML, Markdown or text). Re-uploading it creates a new revision.
+curl -s -X POST localhost:8000/v1/documents/upload -H "X-API-Key: $WARRANT_KEY" \
+  -F file=@aml-policy.pdf -F acl_groups=compliance-team
+
+# 3. Ask. The response carries the verified answer, per-claim verdicts and a signed receipt.
+curl -s -X POST localhost:8000/v1/ask -H "X-API-Key: $WARRANT_KEY" -H 'Content-Type: application/json' \
+  -d '{"query": "When must a suspicious activity report be filed?", "acl_groups": ["compliance-team"]}'
 ```
 
-4. Install dependencies:
-
-```bash
-pip install -r requirements.txt
-```
-
-5. Run the API:
-
-```bash
-python -m uvicorn api.main:app --reload --host 0.0.0.0 --port 8000
-```
-
-6. Go to the **Ports** tab in VS Code → click the 🌐 globe icon next to port **8000** → add `/docs` to the URL.
-
-> **Tip:** Store your `OPENAI_API_KEY` under repo **Settings → Secrets → Codespaces** so it's injected automatically every time you open the Codespace.
-
----
-
-### Option B — Local Dev
-
-#### 1. Clone and configure
-
-```bash
-git clone https://github.com/HenryMorganDibie/knowledge-rag-api.git
-cd knowledge-rag-api
-cp .env.example .env
-# Fill in OPENAI_API_KEY and optionally Document360/SharePoint credentials
-```
-
-#### 2. Start infrastructure
-
-```bash
-docker-compose up db minio -d
-```
-
-#### 3. Install dependencies
-
-```bash
-python -m venv .venv && source .venv/bin/activate  # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-pip install -r requirements-rerank.txt   # optional cross-encoder (torch); otherwise set RERANKER_ENABLED=false
-```
-
-To run **demo mode only** (no database or keys), skip step 2 and start the API with `RERANKER_ENABLED=false`.
-
-#### 4. Run the API
-
-```bash
-python -m uvicorn api.main:app --reload
-```
-
-The API will be live at `http://localhost:8000/docs`
-
-On first startup, the app automatically:
-- Enables the `pgvector` extension
-- Creates all tables
-- Builds HNSW and GIN indexes
-
-#### 5. Run tests
-
-```bash
-pytest tests/ -v
-# Include the PostgreSQL + pgvector ACL test:
-TEST_DATABASE_URL=postgresql+asyncpg://rag:rag@localhost:5432/knowledge_rag pytest tests/ -v
-```
-
-#### 6. Run the demo frontend
-
-```bash
-cd web
-npm install
-VITE_API_BASE_URL=http://localhost:8000 npm run dev   # http://localhost:5173
-npm run lint && npm run typecheck && npm run build    # checks used before deploying
+```python
+from warrant import Warrant, verify_receipt_offline     # sdk/python
+w = Warrant("http://localhost:8000", api_key=WARRANT_KEY)
+answer = w.ask("When must a suspicious activity report be filed?", acl_groups=["compliance-team"])
+assert verify_receipt_offline(answer["receipt"], w.public_keys())   # no server trust required
 ```
 
 ---
 
-## API Reference
+## API
 
-Full, always-current contracts are served at `/docs` (Swagger UI), `/redoc` and `/openapi.json`.
+Full contracts at `/docs`. Authentication: `X-API-Key: wrt_...` or `Authorization: Bearer <key or user token>`.
 
-| Endpoint | Access | Purpose |
+| Area | Endpoints | Scope |
 |---|---|---|
-| `GET /health/` | public | Liveness |
-| `GET /health/ready` | public | Readiness: whether live queries and/or demo mode are available |
-| `GET /health/integrations` | public, cached | Live read-only checks of every integration (never returns secrets) |
-| `GET /demo/collections` | public | Sample collections, public documents, fingerprints, chunk counts |
-| `GET /demo/documents/{id}` | public | A sample document's chunks (restricted documents return 404) |
-| `POST /demo/retrieve` | public, rate limited | Hybrid / vector / keyword retrieval with a scoring trace |
-| `POST /demo/ask` | public, rate limited | Extractive grounded answer with numbered citations |
-| `POST /demo/ingest` | public, rate limited | Sandboxed sync over an allow-listed sample source |
-| `POST /retrieve/` | `X-API-Key`* | Live hybrid retrieval (pgvector + full-text + RRF + rerank) |
-| `POST /ask/` | `X-API-Key`* | Live grounded answer via the configured LLM |
-| `POST /debug/trace` | `X-API-Key` | Full live retrieval trace |
-| `POST /feedback/` | `X-API-Key` | Store thumbs up/down with a failure category |
-| `POST /ingest/document360` · `POST /ingest/sharepoint` | `X-API-Key` | Start a background sync; returns a job ID |
-| `GET /ingest/jobs` · `GET /ingest/jobs/{id}` | `X-API-Key` | Job status, counters and sanitised errors |
+| Answers | `POST /v1/ask`, `POST /v1/retrieve` | query |
+| Documents | `POST /v1/documents` (JSON), `POST /v1/documents/upload`, `GET /v1/documents[/{id}]`, `DELETE /v1/documents/{id}` | ingest |
+| Receipts | `GET /v1/receipts[/{id}]`, `POST /v1/receipts/verify`, `GET /v1/receipts/{id}/anchor`, `GET /v1/receipts/public-keys` (public) | receipts / query |
+| Drift and analysis | `GET /v1/drift/events[/{id}]`, `POST /v1/drift/events/{id}/acknowledge`, `GET /v1/drift/report`, `POST /v1/analysis/contradictions`, `GET /v1/analysis/gaps` | drift |
+| Webhooks | `POST/GET /v1/webhooks`, `DELETE /v1/webhooks/{id}`, `POST /v1/webhooks/{id}/test`, `GET /v1/webhooks/{id}/deliveries` | webhooks |
+| Connectors | `GET /v1/connectors/types`, `POST/GET /v1/connectors`, `POST /v1/connectors/{id}/test`, `POST /v1/connectors/{id}/sync` | connectors / ingest |
+| Identity | `GET/POST /v1/keys`, `DELETE /v1/keys/{id}`, `POST /v1/auth/user-tokens` | keys / query |
+| Paid knowledge | `POST/GET /v1/listings`, `GET /v1/payments`; public: `GET /v1/paid`, `POST /v1/paid/{slug}/ask` | billing |
+| Agents | `POST /mcp` (Model Context Protocol, Streamable HTTP) | query, drift |
+| Platform | `POST /v1/admin/tenants`, `POST /v1/admin/tenants/{id}/keys`, `POST /v1/admin/scheduler/tick` | platform key |
+| Public | `/demo/*`, `/health/*`, `GET /v1/anchors[/{id}]` | none |
 
-\* Public only if `ALLOW_ANONYMOUS_LIVE_QUERIES=true`; anonymous callers are then restricted to public chunks.
+Pre-v1 paths (`/retrieve`, `/ask`, `/ingest/*`, `/feedback`, `/debug/trace`) still work; the platform key maps to the default tenant.
 
-```bash
-curl -X POST https://knowledge-rag-api.vercel.app/demo/ask \
-  -H 'Content-Type: application/json' \
-  -d '{"collection_id": "lumen-developer-docs", "query": "What happens when I exceed the rate limit?"}'
+### Verified answers
+
+Every sentence must carry a `[n]` citation. Each claim is checked against the passage it cites:
+
+- **lexical** (deterministic): content-word coverage of the best-matching cited sentence, plus hard checks that every
+  number in the claim appears in the source and that negation agrees;
+- **llm**: entailment judgement by the configured model, with the deterministic number check applied on top, so a model
+  can never approve a claim whose number is not in the source.
+
+`verification: "strict"` (default) removes unsupported or uncited claims and abstains if none survive. `"annotate"` keeps
+and labels them for review workflows.
+
+### Receipts
+
+```json
+{"v": "warrant.receipt.v1", "receipt_id": "rcpt_...", "tenant_id": "...", "issued_at": "2026-11-30T12:00:00.000Z",
+ "query_sha256": "...", "answer_sha256": "...",
+ "verification": {"status": "verified", "mode": "strict", "verifier": "lexical", "claims_total": 2, "claims_supported": 2},
+ "model": "anthropic:claude-sonnet-5-5",
+ "principal": {"kind": "user_token", "subject_ref": "<pseudonymous>", "acl_groups": ["compliance-team"]},
+ "citations": [{"index": 1, "external_id": "aml-policy", "revision_id": "...", "revision_number": 3,
+                "chunk_id": "...", "content_hash": "<sha256 of the passage>"}]}
 ```
 
-Error responses: `401` missing/invalid key, `403` protected operation disabled (no `SERVICE_API_KEY`), `404`, `413` body too large,
-`422` validation (`detail[]` with field locations), `429` rate limited (`Retry-After`), `503` dependency not configured or unreachable,
-`504` timeout, `500` opaque with a `request_id` (details stay in server logs).
+Signed with Ed25519 over canonical JSON (sorted keys, `(",", ":")` separators, UTF-8). Each receipt stores a snapshot
+of every cited passage, so an auditor sees what the source said at answer time. Query and answer text are stored only when
+the tenant opts in (`retain_content`); otherwise receipts hold hashes. Key rotation: `RECEIPT_PREVIOUS_PUBLIC_KEYS`.
+
+**Anchoring.** The scheduler batches unanchored receipts into a Merkle tree (RFC 6962 domain separation) and writes
+`warrant:v1:<root>:<count>` to Solana in an SPL Memo transaction. `GET /v1/receipts/{id}/anchor` returns the proof; the SDKs
+verify it offline.
+
+### Drift and webhooks
+
+The pipeline compares passage content hashes between the outgoing and incoming revision inside the publish transaction.
+Receipts whose cited passage disappeared become `stale`; editing an uncited section does not. Documents deleted at the
+source are withdrawn on the next sync and invalidate every receipt that cited them. Events go to webhooks through a
+transactional outbox:
+
+```
+Warrant-Signature: t=<unix>,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>
+```
+
+Events: `drift.detected`, `document.revised`, `document.withdrawn`, `ping`. Verify with `warrant.verify_webhook(...)`
+(Python) or `verifyWebhook(...)` (TypeScript).
+
+### Agents (MCP)
+
+`POST /mcp` speaks MCP over Streamable HTTP. Tools: `ask_with_receipt`, `search_knowledge`, `get_receipt`,
+`check_receipt_currency`, `list_drift_events`, `find_contradictions`, filtered by the credential's scopes. Give agents an
+end-user token (`POST /v1/auth/user-tokens`) so they inherit exactly that person's access. Example client configuration:
+
+```json
+{"mcpServers": {"warrant": {"type": "http", "url": "https://api.example.com/mcp",
+                            "headers": {"Authorization": "Bearer <user token>"}}}}
+```
+
+### Paid knowledge (x402)
+
+A publisher lists a collection with a USDC price and payout address. An agent calling `POST /v1/paid/{slug}/ask` gets
+`402 Payment Required` with x402 payment requirements, pays, and retries with `X-PAYMENT`. Warrant verifies the payment
+with the configured facilitator, answers, settles, and returns the answer, its signed receipt and `X-PAYMENT-RESPONSE`.
+No settlement, no answer; abstentions are never charged. Warrant holds no keys or funds.
 
 ---
 
-## Demo mode
+## Connectors
 
-`/demo/*` serves `demo/corpus/`: nine fictional documents ("Lumen Cloud", not a real company) shaped like a Document360 knowledge
-base and a SharePoint library, including one ACL-restricted document that anonymous callers can never retrieve.
+| Connector | Category | Auth | Status |
+|---|---|---|---|
+| SharePoint (Microsoft Graph) | file storage | app registration | carried over from v1, tested against documented responses; ACL fetch fails closed |
+| Document360 | knowledge base | API token | carried over from v1, tested against documented responses |
+| Confluence Cloud | knowledge base | email + API token | tested against documented responses |
+| Notion | knowledge base | integration token | tested against documented responses |
+| Google Drive | file storage | service account (JWT grant) | tested against documented responses |
+| Box | file storage | client credentials grant | tested against documented responses |
+| Canvas LMS | education | access token | tested against documented responses |
+| US Federal Register | regulatory | none (public API) | tested against documented responses |
+| RSS / Atom | regulatory | none | tested; DTDs refused |
+| iManage Work | legal | OAuth password grant | **preview**: validate in a customer sandbox |
+| NetDocuments | legal | OAuth client credentials | **preview**: validate in a customer sandbox |
 
-| Stage | Demo mode | Live mode |
-|---|---|---|
-| Chunking, fingerprints | production code | production code |
-| Vector leg | hashed word + trigram embedding (stand-in) | OpenAI embeddings + pgvector HNSW |
-| Keyword leg | Okapi BM25 in Python (stand-in) | PostgreSQL `ts_rank` over a GIN index |
-| Fusion | production `_reciprocal_rank_fusion` | same |
-| Rerank | not applied | cross-encoder |
-| Answer | extractive sentences with citations, no LLM | LLM constrained to retrieved context |
-
-Every demo response is labelled `"mode": "demo"`, and a failed live request returns an error; it never falls back to sample data.
-
----
+Credentials are encrypted at rest (Fernet) and never returned. Tenant-supplied hosts must be public HTTPS; every request
+and redirect hop is re-checked against private, loopback and link-local ranges.
 
 ## Security model
 
-- **Secrets** live only in server environment variables; responses and the status endpoint expose booleans and sanitised error categories, never values.
-- **Access**: `SERVICE_API_KEY` (constant-time compared) gates ingestion, feedback, debug and, by default, live queries. With no key configured those operations return 403.
-- **ACL**: fail-closed SQL predicate; anonymous callers are public-only; client-supplied groups are ignored unless the caller holds the service key.
-- **Abuse limits**: per-IP sliding-window rate limits (in-process; use a shared limiter or gateway for multi-instance deployments), 32 KB body limit, 30 s request timeout.
-- **SSRF**: ingestion targets come only from server configuration; demo ingestion accepts only allow-listed collection IDs; Graph paging links are followed only on the Graph host.
-- **Headers and CORS**: strict CSP, `nosniff`, `DENY` framing, `no-store`; CORS limited to `ALLOWED_ORIGINS`, no credentials.
-- **Privacy**: request logs record method, path, status and latency only; question text is not logged or stored (feedback is keyed-only).
+- **Tenant isolation**: every query filters on `tenant_id`, and Postgres row-level security enforces the same boundary
+  (tested by querying as the app role with no `WHERE` clause and seeing zero rows). Connect as a non-superuser role.
+- **Access control** fails closed: anonymous callers see public documents only; user tokens carry signed groups that
+  request bodies cannot widen; server keys may assert groups for users they have authenticated.
+- **Keys**: `wrt_` keys stored as SHA-256 hashes, scoped, revocable; keys cannot mint keys with scopes they lack.
+- **Secrets**: `SECRET_KEY` derives user-token and default receipt keys; in production a default secret is refused for
+  user tokens and never used to derive a receipt key.
+- **SSRF**: webhook and connector URLs are restricted to public HTTPS hosts; redirects are not followed for webhooks.
+- **Abuse limits**: per-credential and per-IP rate limits, body size and time limits, opaque 500s with request IDs.
+- **Privacy**: request logs carry method, path, status and latency only; receipts keep hashes unless content retention is on.
 
----
+## Quality
 
-## Production Deployment (AWS)
+`python -m evals.run demo` (offline) or `python -m evals.run live --url ... --key ...` with your own golden set.
+Current results on the bundled corpus (24 questions, including unanswerable and ACL-protected ones):
 
-| Component | AWS Service |
-|-----------|-------------|
-| API | ECS Fargate (containerized FastAPI) |
-| Database | Aurora PostgreSQL + pgvector |
-| Raw storage | S3 (raw docs + images) |
-| Chunk artifacts | S3 (JSON chunk snapshots) |
-| Async ingestion | SQS + EventBridge scheduled triggers |
-| Secrets | AWS Secrets Manager |
-| Observability | CloudWatch (structured JSON logs) |
+| recall@5 | MRR | answer accuracy | citation precision | correct abstention | false abstention |
+|---|---|---|---|---|---|
+| 1.00 | 0.94 | 1.00 | 0.95 | 1.00 | 0.00 |
 
-To switch from local PostgreSQL to Aurora, update `DATABASE_URL` in your environment:
+A unit test fails the build if these regress.
+
+## Configuration
+
+See `.env.example`. The most important settings:
+
+| Variable | Purpose |
+|---|---|
+| `DATABASE_URL` | PostgreSQL with pgvector (asyncpg URL), as a non-superuser role |
+| `SECRET_KEY`, `RECEIPT_SIGNING_KEY` | Token and receipt keys (set both in production; the receipt key is a base64 32-byte seed) |
+| `SERVICE_API_KEY` | Platform admin key |
+| `EMBEDDING_PROVIDER`, `LLM_PROVIDER` | `openai`/`local`; `openai`/`anthropic`/`extractive` |
+| `VERIFIER`, `VERIFICATION_MODE` | `auto`/`lexical`/`llm`; `strict`/`annotate` |
+| `SCHEDULER_ENABLED` or cron on `POST /v1/admin/scheduler/tick` | Connector syncs, webhook retries, anchoring |
+| `ANCHORING_ENABLED`, `SOLANA_RPC_URL`, `SOLANA_NETWORK`, `SOLANA_ANCHOR_KEYPAIR` | On-chain anchoring |
+| `X402_FACILITATOR_URL`, `X402_FEE_PAYER` | Paid knowledge endpoints |
+| `SECRETS_ENCRYPTION_KEY` | Fernet key for stored credentials (defaults to one derived from `SECRET_KEY`) |
+
+## Tests
+
+```bash
+pip install -r requirements-dev.txt
+pytest                                                         # unit tests, no services needed
+TEST_DATABASE_URL=postgresql+asyncpg://postgres:pw@localhost:5432/warrant_test pytest tests/integration
+cd sdk/typescript && npm test                                  # TypeScript SDK
+cd web && npm ci && npm run lint && npm run typecheck && npm run build
 ```
-DATABASE_URL=postgresql+asyncpg://user:pass@your-aurora-cluster.rds.amazonaws.com:5432/knowledge_rag
+
+The integration suite rebuilds the schema per test and runs the app as an ordinary role, so row-level security is exercised.
+Cross-language tests prove both SDKs canonicalise and verify receipts byte for byte like the server.
+
+## What is verified against real systems, and what is not yet
+
+- Verified locally: PostgreSQL 16 + pgvector (tenancy, RLS, receipts, drift, connectors lifecycle, anchoring and payment
+  flows), the Solana transaction wire format (against the reference `solders` implementation), MCP protocol handling, SDKs.
+- Verified against mocks only: third-party connector APIs, the Solana RPC (devnet submission not yet exercised from CI),
+  the x402 facilitator, OpenAI and Anthropic calls. iManage and NetDocuments are marked preview for this reason.
+- Not built yet: usage metering and billing for the Warrant API itself, SSO/SAML for an admin console, per-document
+  permission sync beyond SharePoint groups, OCR for scanned PDFs.
+
+## Project layout
+
 ```
-
-To use real AWS S3 instead of MinIO, leave `S3_ENDPOINT_URL` empty and set proper IAM credentials.
-
----
-
-## Retrieval Quality Evaluation
-
-The system is evaluated across four dimensions:
-
-| Metric | What it tests |
-|--------|--------------|
-| Chunk boundary coherence | Chunks don't split mid-sentence or mid-table |
-| Citation grounding rate | Every claim in the answer maps to a retrieved chunk |
-| Stale content prevention | Re-ingested documents never return old chunks |
-| ACL safety | Restricted chunks never surface for unauthorized groups |
-
----
-
-## Environment Variables
-
-See `.env.example` for the full list. Key variables:
-
-| Variable | Description |
-|----------|-------------|
-| `DATABASE_URL` | PostgreSQL connection string (asyncpg). Unset = live endpoints return 503; demo mode still works |
-| `OPENAI_API_KEY` | Embeddings and LLM answer generation |
-| `S3_ENDPOINT_URL`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `S3_BUCKET_RAW`, `S3_BUCKET_ARTIFACTS` | Object storage (leave endpoint empty for AWS S3) |
-| `DOCUMENT360_API_KEY`, `DOCUMENT360_PROJECT_ID`, `DOCUMENT360_BASE_URL` | Document360 connector |
-| `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `SHAREPOINT_SITE_ID` | Microsoft Graph app registration (application permission `Sites.Read.All`, or `Sites.Selected` with a site grant) |
-| `SERVICE_API_KEY` | Enables protected operations via the `X-API-Key` header |
-| `ALLOW_ANONYMOUS_LIVE_QUERIES` | Default `false`: live `/retrieve` and `/ask` require the service key |
-| `ALLOWED_ORIGINS` | Comma-separated CORS origins (the frontend URL) |
-| `RERANKER_ENABLED` | Set `false` where `requirements-rerank.txt` is not installed |
-| `DEMO_MODE_ENABLED` | Default `true` |
-| `TRUST_FORWARDED_FOR` | `true` only behind a proxy that sets `X-Forwarded-For` (e.g. Vercel) |
-| `REQUIRE_DATABASE_ON_STARTUP` | `true` to fail fast when the database is unreachable |
-| `EMBEDDING_MODEL` / `LLM_MODEL` | Defaults: `text-embedding-3-small` / `gpt-4o` |
-
-Frontend (`web/`): `VITE_API_BASE_URL`, the public API URL.
-
----
-
-## Deploying the demo (Vercel)
-
-Two Vercel projects are built from this repository:
-
-1. **API**: project root `.`, framework preset FastAPI (entrypoint `app.py`, configuration in `vercel.json`). Set `APP_ENV=production`,
-   `RERANKER_ENABLED=false`, `TRUST_FORWARDED_FOR=true`, `ALLOWED_ORIGINS=https://<frontend-domain>`, plus any live-integration
-   variables above.
-2. **Frontend**: root directory `web`, framework preset Vite, Node 22. Set `VITE_API_BASE_URL=https://<api-domain>`.
-
-Health and diagnostics: `GET /health/ready` and `GET /health/integrations`. For live retrieval, use a managed PostgreSQL with the
-`vector` extension (for example Aurora PostgreSQL, Neon or Supabase) and run the full stack in the container from `Dockerfile`
-when the cross-encoder reranker is required.
-
----
+api/            FastAPI app, middleware, routes (v1/, mcp.py, demo.py, legacy)
+core/           config, database (RLS), models, auth, secretbox, netguard, text utilities
+ingestion/      parsers, chunker, embedder, pipeline, sync runner, connectors/
+retrieval/      hybrid retriever (vector + full text, RRF, ACL, tenant)
+orchestrator/   answer engine and extractive composer
+verification/   claim verifier
+receipts/       signing, Merkle trees, receipt service
+drift/          drift detection hook, webhook outbox and delivery
+analysis/       contradictions, coverage gaps
+anchoring/      Solana memo client and anchoring service
+payments/       x402
+providers/      LLM and embedding providers
+scheduler.py    syncs, webhook retries, anchoring
+sdk/            Python and TypeScript SDKs
+evals/          evaluation harness and golden sets
+demo/           public demo engine and fictional corpora
+web/            demo frontend (Vite + React)
+```
 
 ## License
 

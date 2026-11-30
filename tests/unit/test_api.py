@@ -214,3 +214,34 @@ def test_allowed_origins_parsing(monkeypatch):
     assert settings.allowed_origins == ["https://a.example", "https://b.example"]
     monkeypatch.setattr(settings, "ALLOWED_ORIGINS", '["https://c.example"]')
     assert settings.allowed_origins == ["https://c.example"]
+
+
+def test_demo_answers_are_verified_and_receipted_and_drift_is_simulated(client):
+    body = client.post("/demo/ask", json={"collection_id": "kestrel-compliance",
+                                          "query": "How quickly do we acknowledge a complaint?"}).json()
+    assert body["verification"]["status"] == "verified" and "2 business days" in body["answer"]
+    receipt = body["receipt"]
+    assert receipt["payload"]["environment"] == "demo" and receipt["payload"]["tenant_id"] == "demo"
+    now = client.post("/demo/receipts/verify", json={"receipt": receipt}).json()
+    assert now["signature_valid"] and now["current"] is True
+    after = client.post("/demo/receipts/verify", json={"receipt": receipt, "scenario": "upstream_edit"}).json()
+    assert after["current"] is False and "1 business day" in after["citations"][0]["replaced_by"]
+    forged = {**receipt, "payload": {**receipt["payload"], "answer_sha256": "0" * 64}}
+    assert client.post("/demo/receipts/verify", json={"receipt": forged}).json()["signature_valid"] is False
+    assert client.post("/demo/receipts/verify", json={"receipt": {"payload": "x"}}).status_code == 422
+
+
+def test_demo_abstention_still_receipted(client):
+    body = client.post("/demo/ask", json={"collection_id": "kestrel-compliance",
+                                          "query": "What should be done with a confirmed sanctions match?"}).json()
+    assert not body["grounded"] and body["verification"]["status"] == "abstained"
+    assert body["receipt"]["payload"]["citations"] == []
+
+
+def test_demo_contradictions_find_the_retention_conflict(client):
+    found = client.get("/demo/contradictions").json()["contradictions"]
+    titles = {frozenset((f["a"]["document_title"], f["b"]["document_title"])) for f in found}
+    assert frozenset(("Data-Retention-Schedule.xlsx", "Regulatory-Bulletin-2026-07.pdf")) in titles
+    assert all(f["kind"] == "numeric" and set(f["values"]) == {"5", "7"} for f in found)
+    assert client.get("/demo/contradictions?collection_id=lumen-developer-docs").json()["contradictions"] == []
+    assert client.get("/demo/contradictions?collection_id=../x").status_code == 422

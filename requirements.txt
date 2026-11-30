@@ -43,6 +43,3 @@ pytest-mock==3.14.0
 
 # Observability
 python-json-logger==2.0.7
-
-# Test-only: cross-checks the hand-built Solana transaction wire format (tests skip without it)
-solders==0.21.0

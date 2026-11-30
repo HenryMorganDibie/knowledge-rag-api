@@ -9,7 +9,7 @@ const SCENARIOS: { key: SyncScenario; label: string; description: string }[] = [
 ];
 
 export function Ingestion() {
-  const [collectionId, setCollectionId] = useState<CollectionId>("lumen-developer-docs");
+  const [collectionId, setCollectionId] = useState<CollectionId>("kestrel-compliance");
   const [scenario, setScenario] = useState<SyncScenario>("upstream_edit");
   const [loading, setLoading] = useState(false);
   const [ex, setEx] = useState<Exchange<SyncJob> | null>(null);
@@ -45,6 +45,7 @@ export function Ingestion() {
           <label className="field">
             Source
             <select value={collectionId} onChange={(e) => setCollectionId(e.target.value as CollectionId)}>
+              <option value="kestrel-compliance">Kestrel Payments Compliance Library (SharePoint-style)</option>
               <option value="lumen-developer-docs">Lumen Cloud Developer Docs (Document360-style)</option>
               <option value="lumen-it-operations">Lumen IT Operations Library (SharePoint-style)</option>
             </select>

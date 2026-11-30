@@ -5,7 +5,7 @@ import type { Page } from "../App";
 const FLOW = [
   {
     title: "Sources",
-    items: ["Document360 REST API v2 (api_token header)", "Microsoft Graph v1.0 (OAuth2 client credentials)", "Per-document ACL groups captured"],
+    items: ["SharePoint, Confluence, Drive, Box, Notion, Canvas", "iManage, NetDocuments (preview)", "Federal Register and RSS feeds", "PDF, DOCX, Markdown uploads"],
     src: "ingestion/connectors/",
   },
   {
@@ -24,9 +24,14 @@ const FLOW = [
     src: "retrieval/hybrid_retriever.py",
   },
   {
-    title: "Grounded answers",
-    items: ["Context-only prompting", "Numbered citations per chunk", "Feedback + debug traces"],
-    src: "orchestrator/answer_engine.py",
+    title: "Verified answers",
+    items: ["Citation after every sentence", "Each claim checked against its source", "Unsupported claims removed", "Ed25519-signed receipt"],
+    src: "verification/, receipts/",
+  },
+  {
+    title: "Drift intelligence",
+    items: ["Stale-answer detection per passage", "Signed webhooks", "Contradictions across documents", "Coverage gaps"],
+    src: "drift/, analysis/",
   },
 ];
 
@@ -38,7 +43,10 @@ const MATRIX: { feature: string; live: string; demo: string }[] = [
   { feature: "Rank fusion", live: "Reciprocal Rank Fusion", demo: "Same production function" },
   { feature: "Reranking", live: "Cross-encoder (ms-marco-MiniLM-L-6-v2)", demo: "Not applied" },
   { feature: "ACL filtering", live: "Fail-closed SQL predicate", demo: "Same rule; visitors are anonymous, public only" },
-  { feature: "Answer generation", live: "LLM constrained to retrieved context", demo: "Extractive sentences with citations, no LLM" },
+  { feature: "Answer generation", live: "OpenAI, Anthropic or extractive, cited per sentence", demo: "Extractive sentences with citations, no LLM" },
+  { feature: "Claim verification", live: "Lexical or LLM verifier, strict or annotate", demo: "Same lexical verifier" },
+  { feature: "Receipts", live: "Signed, stored with passage snapshots, Solana-anchored", demo: "Signed with the same key, not stored" },
+  { feature: "Drift", live: "Detected on every revision, webhooks", demo: "Simulated against a pending revision" },
 ];
 
 export function Overview({ status, go }: { status: Exchange<IntegrationStatus> | null; go: (p: Page) => void }) {
@@ -46,14 +54,16 @@ export function Overview({ status, go }: { status: Exchange<IntegrationStatus> |
   return (
     <>
       <div className="page-head">
-        <h1>Knowledge RAG API</h1>
+        <h1>Warrant: answers you can audit</h1>
         <p>
-          A FastAPI backend that ingests technical documentation from <strong>Document360</strong> and{" "}
-          <strong>SharePoint via Microsoft Graph</strong>, stores chunks and embeddings in <strong>PostgreSQL with pgvector</strong>,
-          and serves hybrid retrieval and grounded answers with citations behind access controls.
+          Warrant is the knowledge intelligence API for compliance teams. It answers questions from an organisation's own policies,
+          procedures and regulatory material, <strong>verifies every sentence against the passage it cites</strong>, issues a{" "}
+          <strong>signed receipt</strong> pinning the exact document revisions used, and <strong>flags past answers the moment a
+          cited policy changes</strong>. Multi-tenant, permission-aware, and available to AI agents over MCP.
         </p>
         <div className="row">
-          <button type="button" className="btn btn-primary" onClick={() => go("playground")}>Ask the sample knowledge base</button>
+          <button type="button" className="btn btn-primary" onClick={() => go("playground")}>Ask the compliance library</button>
+          <button type="button" className="btn" onClick={() => go("intelligence")}>Contradictions and drift</button>
           <button type="button" className="btn" onClick={() => go("integrations")}>How the integrations work</button>
           <button type="button" className="btn" onClick={() => go("reference")}>API reference</button>
         </div>

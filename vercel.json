@@ -4,7 +4,7 @@
   "functions": {
     "app.py": {
       "maxDuration": 30,
-      "excludeFiles": "{web/**,tests/**,docs/**,.venv/**,**/__pycache__/**}"
+      "excludeFiles": "{web/**,tests/**,docs/**,sdk/**,.venv/**,**/__pycache__/**}"
     }
   }
 }

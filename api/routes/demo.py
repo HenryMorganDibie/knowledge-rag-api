@@ -146,8 +146,17 @@ class DemoAnswerResponse(BaseModel):
     citations: List[DemoCitation]
     chunks_used: int
     model: str
+    verification: dict = Field(description="Claim-level verdicts, as on /v1/ask.")
+    receipt: dict = Field(description="A real signed receipt in the production format, marked environment=demo.")
     retrieval: DemoRetrievalResponse
     latency_ms: float
+
+
+class DemoReceiptCheck(BaseModel):
+    receipt: dict = Field(description="The receipt object from /demo/ask (payload, signature, key_id).")
+    scenario: Literal["current", "upstream_edit"] = Field(
+        default="current", description="current: check against the library now. upstream_edit: simulate publishing "
+                                       "the pending document revisions (drift).")
 
 
 @router.get("/collections", response_model=DemoCollectionsResponse, dependencies=[Depends(_require_demo_enabled)])
@@ -203,6 +212,23 @@ async def demo_retrieve(request: DemoQueryRequest):
 async def demo_ask(request: DemoQueryRequest):
     """Extractive grounded answer with numbered citations. Deterministic; no LLM call."""
     return engine.answer(request.collection_id, request.query, request.top_k, request.retrieval_mode)
+
+
+@router.post("/receipts/verify", dependencies=[Depends(_require_demo_enabled),
+                                                Depends(rate_limit("query", "RATE_LIMIT_QUERY_PER_MINUTE"))])
+async def demo_verify_receipt(request: DemoReceiptCheck):
+    """Verify a demo receipt's signature and whether its cited passages are current, or would survive a revision."""
+    r = request.receipt
+    if not isinstance(r.get("payload"), dict) or not isinstance(r.get("signature"), str):
+        raise HTTPException(status_code=422, detail="receipt must include payload and signature")
+    return {"mode": "demo", **engine.check_demo_receipt(r["payload"], r["signature"], r.get("key_id"), request.scenario)}
+
+
+@router.get("/contradictions", dependencies=[Depends(_require_demo_enabled),
+                                              Depends(rate_limit("query", "RATE_LIMIT_QUERY_PER_MINUTE"))])
+async def demo_contradictions(collection_id: CollectionId = "kestrel-compliance"):
+    """Statements in different sample documents that disagree (numbers, deadlines, negation)."""
+    return engine.contradictions(collection_id)
 
 
 @router.post("/ingest", dependencies=[Depends(_require_demo_enabled),

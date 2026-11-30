@@ -22,7 +22,7 @@ function accessFor(path: string): Access {
 // Example bodies for each POST endpoint. Field names match the Pydantic models
 // (they are validated against the live schema below before display).
 const EXAMPLES: Record<string, unknown> = {
-  "/demo/ask": { collection_id: "lumen-developer-docs", query: "What happens when I exceed the rate limit?", top_k: 5, retrieval_mode: "hybrid" },
+  "/demo/ask": { collection_id: "kestrel-compliance", query: "When must a suspicious activity report be filed?", top_k: 5, retrieval_mode: "hybrid" },
   "/demo/retrieve": { collection_id: "lumen-it-operations", query: "lost laptop", top_k: 5, retrieval_mode: "keyword" },
   "/demo/ingest": { collection_id: "lumen-developer-docs", scenario: "upstream_edit" },
   "/retrieve/": { query: "How do I configure SSO?", top_k: 5, diagnostics: true },
