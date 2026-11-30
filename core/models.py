@@ -314,8 +314,33 @@ class WebhookDelivery(Base):
     delivered_at = Column(DateTime)
 
 
+# --------------------------------------------------------------------------- connectors
+
+class ConnectorConfig(Base):
+    """A tenant's connection to an external system. Secrets are encrypted at rest and never returned."""
+    __tablename__ = "connector_configs"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id = _tenant_fk()
+    type = Column(String(64), nullable=False)
+    name = Column(String(200), nullable=False)
+    config = Column(JSON, nullable=False, default=dict)
+    secrets_encrypted = Column(Text, nullable=False)
+    secret_fields = Column(JSON, nullable=False, default=list)
+    acl_groups = Column(JSON, nullable=False, default=list)   # applied when the source supplies no ACL
+    sync_interval_minutes = Column(Integer)                    # None = manual sync only
+    withdraw_missing = Column(Boolean, nullable=False, default=True)
+    is_active = Column(Boolean, nullable=False, default=True)
+    created_at = Column(DateTime, default=utcnow)
+    last_sync_at = Column(DateTime)
+    last_job_id = Column(UUID(as_uuid=True))
+    last_status = Column(String(16))
+    last_error = Column(Text)
+
+
 # Tables protected by row-level security (see core/database.py).
 TENANT_TABLES = [
     "document_sources", "document_revisions", "document_chunks", "feedback_logs", "ingestion_jobs",
     "answer_receipts", "receipt_citations", "drift_events", "webhook_endpoints", "webhook_deliveries",
+    "connector_configs",
 ]

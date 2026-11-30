@@ -82,6 +82,13 @@ async def create_tenant_key(tenant_id: uuid.UUID, body: KeyCreate, db=Depends(ge
     return await issue_key(db, tenant_id, body.name, validate_scopes(body.scopes))
 
 
+@router.post("/scheduler/tick")
+async def scheduler_tick():
+    """Run due connector syncs, retry webhook deliveries and anchor receipts. Call from cron."""
+    import scheduler
+    return await scheduler.tick()
+
+
 @router.post("/tenants/{tenant_id}/deactivate")
 async def deactivate_tenant(tenant_id: uuid.UUID, db=Depends(get_db)):
     tenant = await db.get(Tenant, tenant_id)

@@ -101,6 +101,12 @@ class Settings(BaseSettings):
     # credentials). Fernet key (urlsafe base64, 32 bytes); empty = derived from SECRET_KEY.
     SECRETS_ENCRYPTION_KEY: str = ""
 
+    # Scheduler: connector syncs, webhook retries, receipt anchoring. Run it from
+    # an external cron (POST /v1/admin/scheduler/tick) or in-process.
+    SCHEDULER_ENABLED: bool = False
+    SCHEDULER_INTERVAL_SECONDS: int = 300
+    SCHEDULER_MAX_SYNCS_PER_TICK: int = 5
+
     # Object storage for raw documents and chunk artifacts.
     # auto = S3/MinIO when S3_ENDPOINT_URL or AWS credentials are set, otherwise off.
     STORAGE_BACKEND: str = "auto"

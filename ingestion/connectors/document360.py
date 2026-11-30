@@ -32,24 +32,26 @@ class Document360Connector:
     Uses fingerprint comparison to skip unchanged documents.
     """
 
-    BASE_URL = settings.DOCUMENT360_BASE_URL
-
-    def __init__(self):
+    def __init__(self, api_key: Optional[str] = None, project_id: Optional[str] = None,
+                 base_url: Optional[str] = None, transport: Optional[httpx.AsyncBaseTransport] = None):
+        self.BASE_URL = (base_url or settings.DOCUMENT360_BASE_URL).rstrip("/")
+        self.project_id = project_id or settings.DOCUMENT360_PROJECT_ID
+        self.transport = transport
         self.headers = {
-            "api_token": settings.DOCUMENT360_API_KEY,
+            "api_token": api_key or settings.DOCUMENT360_API_KEY,
             "Content-Type": "application/json",
         }
 
     async def fetch_all_articles(self) -> AsyncIterator[D360Article]:
         """Stream all articles from the project, page by page."""
-        async with httpx.AsyncClient(timeout=30) as client:
+        async with httpx.AsyncClient(timeout=30, transport=self.transport) as client:
             page = 1
             while True:
                 resp = await client.get(
                     f"{self.BASE_URL}/articles",
                     headers=self.headers,
                     params={
-                        "projectVersionId": settings.DOCUMENT360_PROJECT_ID,
+                        "projectVersionId": self.project_id,
                         "page": page,
                         "pageSize": 50,
                     },

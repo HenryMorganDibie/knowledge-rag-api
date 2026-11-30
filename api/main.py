@@ -16,6 +16,7 @@ from api.middleware import HardeningMiddleware
 from api.routes import retrieval, orchestrator, feedback, debug, ingest, health, demo, mcp
 from api.routes.v1 import admin as v1_admin, documents as v1_documents, keys as v1_keys, query as v1_query
 from api.routes.v1 import drift as v1_drift, receipts as v1_receipts, webhooks as v1_webhooks
+from api.routes.v1 import connectors as v1_connectors
 import drift.service  # noqa: F401  (registers the drift publish hook)
 from core.config import settings
 from core.database import database_configured, init_db
@@ -44,7 +45,14 @@ async def lifespan(app: FastAPI):
     if settings.DEMO_MODE_ENABLED:
         from demo.engine import get_demo_store
         get_demo_store()  # build the sample index once, before traffic
+    scheduler_task = None
+    if settings.SCHEDULER_ENABLED and database_configured():
+        import asyncio
+        import scheduler
+        scheduler_task = asyncio.create_task(scheduler.run_forever())
     yield
+    if scheduler_task:
+        scheduler_task.cancel()
     logger.info("Shutting down Warrant API...")
 
 
@@ -110,6 +118,7 @@ app.include_router(v1_receipts.router, prefix="/v1", tags=["Receipts"])
 app.include_router(v1_documents.router, prefix="/v1", tags=["Documents"])
 app.include_router(v1_drift.router, prefix="/v1", tags=["Drift and analysis"])
 app.include_router(v1_webhooks.router, prefix="/v1", tags=["Webhooks"])
+app.include_router(v1_connectors.router, prefix="/v1", tags=["Connectors"])
 app.include_router(v1_keys.router, prefix="/v1", tags=["Keys and identity"])
 app.include_router(v1_admin.router, prefix="/v1/admin", tags=["Platform admin"])
 app.include_router(mcp.router, prefix="/mcp", tags=["MCP (agents)"])

@@ -19,9 +19,13 @@ logger = get_logger(__name__)
 GRAPH_BASE = "https://graph.microsoft.com/v1.0"
 
 
-def token_url() -> str:
+# Assigned when a file's permissions cannot be read: no user holds it, so the file fails closed.
+ACL_UNAVAILABLE = "sharepoint:acl-unavailable"
+
+
+def token_url(azure_tenant_id: str = None) -> str:
     """Microsoft identity platform v2 token endpoint for the configured tenant."""
-    return f"https://login.microsoftonline.com/{settings.AZURE_TENANT_ID}/oauth2/v2.0/token"
+    return f"https://login.microsoftonline.com/{azure_tenant_id or settings.AZURE_TENANT_ID}/oauth2/v2.0/token"
 
 
 @dataclass
@@ -42,7 +46,13 @@ class SharePointConnector:
     Preserves SharePoint permission groups as ACL metadata.
     """
 
-    def __init__(self):
+    def __init__(self, azure_tenant_id: str = None, client_id: str = None, client_secret: str = None,
+                 site_id: str = None, transport: httpx.AsyncBaseTransport = None):
+        self.azure_tenant_id = azure_tenant_id or settings.AZURE_TENANT_ID
+        self.client_id = client_id or settings.AZURE_CLIENT_ID
+        self.client_secret = client_secret or settings.AZURE_CLIENT_SECRET
+        self.site_id = site_id or settings.SHAREPOINT_SITE_ID
+        self.transport = transport
         self._token: str | None = None
         self._token_expires_at: float = 0.0
 
@@ -50,13 +60,13 @@ class SharePointConnector:
         # Client-credentials tokens expire (typically ~60 min); refresh with margin.
         if self._token and time.monotonic() < self._token_expires_at - 120:
             return self._token
-        async with httpx.AsyncClient(timeout=30) as client:
+        async with httpx.AsyncClient(timeout=30, transport=self.transport) as client:
             resp = await client.post(
-                token_url(),
+                token_url(self.azure_tenant_id),
                 data={
                     "grant_type": "client_credentials",
-                    "client_id": settings.AZURE_CLIENT_ID,
-                    "client_secret": settings.AZURE_CLIENT_SECRET,
+                    "client_id": self.client_id,
+                    "client_secret": self.client_secret,
                     "scope": "https://graph.microsoft.com/.default",
                 },
             )
@@ -73,9 +83,9 @@ class SharePointConnector:
     async def fetch_all_files(self) -> AsyncIterator[SharePointFile]:
         """Walk the SharePoint drive and yield supported document files."""
         headers = await self._headers()
-        async with httpx.AsyncClient(timeout=60) as client:
+        async with httpx.AsyncClient(timeout=60, transport=self.transport) as client:
             # Get root drive items
-            url = f"{GRAPH_BASE}/sites/{settings.SHAREPOINT_SITE_ID}/drive/root/children"
+            url = f"{GRAPH_BASE}/sites/{self.site_id}/drive/root/children"
             async for item in self._list_children(client, headers, url):
                 if "file" in item:
                     sp_file = await self._process_file(client, headers, item)
@@ -88,7 +98,7 @@ class SharePointConnector:
     async def _walk_folder(
         self, client: httpx.AsyncClient, headers: dict, folder_id: str
     ) -> AsyncIterator[SharePointFile]:
-        url = f"{GRAPH_BASE}/sites/{settings.SHAREPOINT_SITE_ID}/drive/items/{folder_id}/children"
+        url = f"{GRAPH_BASE}/sites/{self.site_id}/drive/items/{folder_id}/children"
         async for item in self._list_children(client, headers, url):
             if "file" in item:
                 f = await self._process_file(client, headers, item)
@@ -171,10 +181,11 @@ class SharePointConnector:
         """Return list of permission group names for this item."""
         try:
             resp = await client.get(
-                f"{GRAPH_BASE}/sites/{settings.SHAREPOINT_SITE_ID}"
+                f"{GRAPH_BASE}/sites/{self.site_id}"
                 f"/drive/items/{item_id}/permissions",
                 headers=headers,
             )
+            resp.raise_for_status()
             groups = []
             for perm in resp.json().get("value", []):
                 granted = perm.get("grantedToV2") or perm.get("grantedTo", {})
@@ -183,8 +194,9 @@ class SharePointConnector:
                     groups.append(group["displayName"])
             return groups
         except Exception as e:
-            logger.warning(f"ACL fetch failed for {item_id}: {e}")
-            return []
+            # Fail closed: a file whose permissions cannot be read must not become visible to everyone.
+            logger.warning(f"ACL fetch failed for {item_id} ({type(e).__name__}); restricting the file")
+            return [ACL_UNAVAILABLE]
 
     def fingerprint(self, file: SharePointFile) -> str:
         return compute_fingerprint(file.raw_bytes)
