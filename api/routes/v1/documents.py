@@ -7,7 +7,7 @@ external_id publishes a new revision atomically and triggers drift detection.
 import uuid
 from typing import Optional
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, UploadFile
 from sqlalchemy import func, select
 
 from api.routes.v1.schemas import DocumentIn, parse_group_field
@@ -18,9 +18,17 @@ from core.security import rate_limit
 from ingestion.parsers import UnsupportedDocument, detect_format, markdown_to_html, parse_document
 from ingestion.pipeline import delete_document, ingest_document
 from storage.s3_client import compute_fingerprint
+from drift.webhooks import dispatch_pending
 
 router = APIRouter()
 _ingest_limit = Depends(rate_limit("ingest", "RATE_LIMIT_INGEST_PER_MINUTE"))
+
+
+def _after_publish(result: dict, background: BackgroundTasks, ctx: Context) -> dict:
+    """Send any webhook deliveries the publish queued (they are already safely in the outbox)."""
+    if any(d.get("webhooks_queued") for d in result.get("drift") or []):
+        background.add_task(dispatch_pending, ctx.tenant_id)
+    return result
 
 
 def _to_html(body: DocumentIn) -> str:
@@ -32,19 +40,21 @@ def _to_html(body: DocumentIn) -> str:
 
 
 @router.post("/documents", status_code=201, dependencies=[_ingest_limit])
-async def put_document(body: DocumentIn, ctx: Context = Depends(context("ingest"))):
+async def put_document(body: DocumentIn, background: BackgroundTasks, ctx: Context = Depends(context("ingest"))):
     """Create or revise a document from JSON content."""
     raw = body.content.encode("utf-8")
-    return await ingest_document(
+    result = await ingest_document(
         db=ctx.db, tenant_id=ctx.tenant_id, source_type="api", external_id=body.external_id, title=body.title,
         html_content=_to_html(body), raw_bytes=raw, url=body.url, category_path=None,
         acl_groups=body.acl_groups, fingerprint=compute_fingerprint(raw), metadata=body.metadata,
         raw_filename=f"content.{ {'html': 'html', 'markdown': 'md', 'text': 'txt'}[body.content_format] }",
     )
+    return _after_publish(result, background, ctx)
 
 
 @router.post("/documents/upload", status_code=201, dependencies=[_ingest_limit])
 async def upload_document(
+    background: BackgroundTasks,
     file: UploadFile = File(..., description="PDF, DOCX, HTML, Markdown or text file."),
     external_id: Optional[str] = Form(default=None, max_length=512,
                                       description="Defaults to 'upload:<filename>', so re-uploading revises it."),
@@ -69,13 +79,14 @@ async def upload_document(
     if url and not url.startswith(("http://", "https://")):
         raise HTTPException(status_code=422, detail="url must be http(s)")
     filename = (file.filename or "document").rsplit("/", 1)[-1][:200]
-    return await ingest_document(
+    result = await ingest_document(
         db=ctx.db, tenant_id=ctx.tenant_id, source_type="upload", external_id=external_id or f"upload:{filename}",
         title=title or parsed.title or filename, html_content=parsed.html, raw_bytes=data, url=url,
         category_path=None, acl_groups=groups, fingerprint=compute_fingerprint(data),
         metadata={"format": parsed.format, "filename": filename, "page_count": parsed.page_count},
         raw_filename=filename,
     )
+    return _after_publish(result, background, ctx)
 
 
 def _source_dict(s: DocumentSource, chunk_count: int = None, revision_number: int = None) -> dict:
@@ -132,9 +143,10 @@ async def get_document(document_id: uuid.UUID, ctx: Context = Depends(context("i
 
 
 @router.delete("/documents/{document_id}")
-async def withdraw_document(document_id: uuid.UUID, ctx: Context = Depends(context("ingest"))):
+async def withdraw_document(document_id: uuid.UUID, background: BackgroundTasks,
+                            ctx: Context = Depends(context("ingest"))):
     """Withdraw a document from retrieval. Receipts that cited it are marked stale."""
     result = await delete_document(ctx.db, ctx.tenant_id, document_id)
     if result is None:
         raise HTTPException(status_code=404, detail="Document not found.")
-    return result
+    return _after_publish(result, background, ctx)

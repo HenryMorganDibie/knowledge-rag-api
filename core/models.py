@@ -252,8 +252,70 @@ class ReceiptCitation(Base):
     drift_event_id = Column(UUID(as_uuid=True), nullable=True)
 
 
+# --------------------------------------------------------------------------- drift
+
+class DriftEvent(Base):
+    """A published change to a document, with the receipts it invalidated."""
+    __tablename__ = "drift_events"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id = _tenant_fk()
+    kind = Column(String(16), nullable=False)               # revised | withdrawn
+    source_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    external_id = Column(String(512))
+    document_title = Column(Text)
+    previous_revision_id = Column(UUID(as_uuid=True))
+    previous_revision_number = Column(Integer)
+    new_revision_id = Column(UUID(as_uuid=True))
+    new_revision_number = Column(Integer)
+    detected_at = Column(DateTime, nullable=False, default=utcnow, index=True)
+    passages_removed = Column(Integer, default=0)
+    passages_added = Column(Integer, default=0)
+    receipts_affected = Column(Integer, default=0)
+    removed_passages = Column(JSON, default=list)    # [{content_hash, section_path, excerpt}]
+    added_passages = Column(JSON, default=list)
+    status = Column(String(16), nullable=False, default="open")   # open | acknowledged
+    acknowledged_at = Column(DateTime)
+    note = Column(Text)
+
+
+class WebhookEndpoint(Base):
+    __tablename__ = "webhook_endpoints"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id = _tenant_fk()
+    url = Column(Text, nullable=False)
+    description = Column(Text)
+    events = Column(JSON, nullable=False, default=list)
+    secret_encrypted = Column(Text, nullable=False)
+    is_active = Column(Boolean, nullable=False, default=True)
+    created_at = Column(DateTime, default=utcnow)
+    last_success_at = Column(DateTime)
+    last_failure_at = Column(DateTime)
+    consecutive_failures = Column(Integer, default=0)
+
+
+class WebhookDelivery(Base):
+    """Transactional outbox: written in the same transaction as the event, sent afterwards."""
+    __tablename__ = "webhook_deliveries"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id = _tenant_fk()
+    endpoint_id = Column(UUID(as_uuid=True), ForeignKey("webhook_endpoints.id", ondelete="CASCADE"), nullable=False, index=True)
+    event_type = Column(String(64), nullable=False)
+    event_id = Column(String(64), nullable=False)
+    payload = Column(JSON, nullable=False)
+    status = Column(String(16), nullable=False, default="pending", index=True)   # pending | delivered | failed
+    attempts = Column(Integer, nullable=False, default=0)
+    response_status = Column(Integer)
+    last_error = Column(Text)
+    created_at = Column(DateTime, default=utcnow)
+    next_attempt_at = Column(DateTime, default=utcnow, index=True)
+    delivered_at = Column(DateTime)
+
+
 # Tables protected by row-level security (see core/database.py).
 TENANT_TABLES = [
     "document_sources", "document_revisions", "document_chunks", "feedback_logs", "ingestion_jobs",
-    "answer_receipts", "receipt_citations",
+    "answer_receipts", "receipt_citations", "drift_events", "webhook_endpoints", "webhook_deliveries",
 ]

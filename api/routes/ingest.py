@@ -94,6 +94,12 @@ async def run_sync(job_id: uuid.UUID, source_type: str, items: Callable[[], Asyn
         job.chunks_created = total_chunks
         job.completed_at = utcnow()
         await db.commit()
+    if changed and tenant_id is not None:
+        from drift.webhooks import dispatch_pending
+        try:
+            await dispatch_pending(tenant_id)
+        except Exception:  # noqa: BLE001 - deliveries stay in the outbox for the next sweep
+            logger.exception("Webhook dispatch after sync failed")
 
 
 def _require_configured(source: str, **values: str) -> None:

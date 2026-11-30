@@ -91,6 +91,16 @@ class Settings(BaseSettings):
     RECEIPT_SIGNING_KEY: str = ""
     RECEIPT_PREVIOUS_PUBLIC_KEYS: str = ""
 
+    # Drift webhooks. Tenant-supplied URLs must be public HTTPS hosts; private,
+    # loopback and link-local addresses are always refused (SSRF protection).
+    WEBHOOK_ALLOW_HTTP: bool = False
+    WEBHOOK_TIMEOUT_SECONDS: float = 10.0
+    WEBHOOK_MAX_ATTEMPTS: int = 8
+
+    # Encryption of stored secrets (webhook signing secrets, connector
+    # credentials). Fernet key (urlsafe base64, 32 bytes); empty = derived from SECRET_KEY.
+    SECRETS_ENCRYPTION_KEY: str = ""
+
     # Object storage for raw documents and chunk artifacts.
     # auto = S3/MinIO when S3_ENDPOINT_URL or AWS credentials are set, otherwise off.
     STORAGE_BACKEND: str = "auto"
