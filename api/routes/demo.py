@@ -15,7 +15,7 @@ from demo import engine
 
 router = APIRouter()
 
-CollectionId = Literal["lumen-developer-docs", "lumen-it-operations"]
+CollectionId = Literal["kestrel-compliance", "lumen-developer-docs", "lumen-it-operations"]
 RetrievalMode = Literal["hybrid", "vector", "keyword"]
 
 

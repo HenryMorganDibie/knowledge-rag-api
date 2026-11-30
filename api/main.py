@@ -1,6 +1,8 @@
 """
-Knowledge RAG API — Production-grade retrieval-augmented generation backend.
-Exposes Retrieval, Orchestrator, Feedback, Debug, and a public Demo API.
+Warrant: the knowledge intelligence API for regulated organisations.
+
+Every answer is grounded in the tenant's own documents, cited sentence by
+sentence, and tied to the exact document revisions it relied on.
 """
 
 from contextlib import asynccontextmanager
@@ -12,6 +14,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 
 from api.middleware import HardeningMiddleware
 from api.routes import retrieval, orchestrator, feedback, debug, ingest, health, demo
+from api.routes.v1 import admin as v1_admin, documents as v1_documents, keys as v1_keys, query as v1_query
 from core.config import settings
 from core.database import database_configured, init_db
 from core.errors import UpstreamUnavailable
@@ -23,7 +26,9 @@ logger = get_logger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    logger.info("Starting Knowledge RAG API...")
+    logger.info("Starting Warrant API...")
+    if settings.APP_ENV == "production" and settings.using_default_secret:
+        logger.error("SECRET_KEY is the default value: user tokens are refused until it is set.")
     if database_configured():
         try:
             await init_db()
@@ -38,22 +43,27 @@ async def lifespan(app: FastAPI):
         from demo.engine import get_demo_store
         get_demo_store()  # build the sample index once, before traffic
     yield
-    logger.info("Shutting down Knowledge RAG API...")
+    logger.info("Shutting down Warrant API...")
 
+
+DESCRIPTION = f"""
+**Warrant** answers questions from an organisation's own policies, procedures and regulatory
+material, and makes every answer auditable.
+
+**Authentication.** Send a tenant API key (`wrt_...`) as `{API_KEY_HEADER}` or `Authorization: Bearer`.
+End-user tokens minted with `POST /v1/auth/user-tokens` carry the user's groups and are query-only.
+The platform key (`SERVICE_API_KEY`) administers tenants and acts on the default tenant.
+
+**Isolation.** Every query is scoped to the caller's tenant in SQL and by Postgres row-level security,
+then filtered by document ACL groups, failing closed.
+
+**Demo.** `/demo/*` is public and serves a bundled fictional knowledge base (`"mode": "demo"`).
+"""
 
 app = FastAPI(
-    title="Knowledge RAG API",
-    description=(
-        "Production RAG backend for internal technical knowledge bases. "
-        "Ingests from Document360 and SharePoint, stores embeddings in "
-        "Aurora PostgreSQL with pgvector, and serves hybrid retrieval with "
-        "grounded answer generation.\n\n"
-        "**Access model.** `/demo/*` is public and serves a bundled fictional sample knowledge base "
-        "(every response has `\"mode\": \"demo\"`). Ingestion, feedback and debug endpoints require an "
-        f"`{API_KEY_HEADER}` header. Live `/retrieve` and `/ask` require it unless the deployment enables "
-        "anonymous live queries; anonymous callers are always restricted to public chunks."
-    ),
-    version="1.1.0",
+    title="Warrant API",
+    description=DESCRIPTION,
+    version="2.0.0",
     lifespan=lifespan,
     redoc_url=None,  # served below with a pinned bundle
 )
@@ -74,8 +84,8 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.allowed_origins,
     allow_credentials=False,  # API keys travel in headers, never cookies
-    allow_methods=["GET", "POST", "OPTIONS"],
-    allow_headers=["Content-Type", API_KEY_HEADER],
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization", API_KEY_HEADER],
     expose_headers=["X-Request-ID", "Retry-After"],
     max_age=600,
 )
@@ -92,9 +102,14 @@ async def upstream_unavailable(request: Request, exc: UpstreamUnavailable):
 
 
 app.include_router(health.router, prefix="/health", tags=["Health"])
+app.include_router(v1_query.router, prefix="/v1", tags=["Answers"])
+app.include_router(v1_documents.router, prefix="/v1", tags=["Documents"])
+app.include_router(v1_keys.router, prefix="/v1", tags=["Keys and identity"])
+app.include_router(v1_admin.router, prefix="/v1/admin", tags=["Platform admin"])
 app.include_router(demo.router, prefix="/demo", tags=["Demo (public sample data)"])
-app.include_router(ingest.router, prefix="/ingest", tags=["Ingestion"])
-app.include_router(retrieval.router, prefix="/retrieve", tags=["Retrieval"])
-app.include_router(orchestrator.router, prefix="/ask", tags=["Orchestrator"])
+app.include_router(ingest.router, prefix="/ingest", tags=["Ingestion jobs"])
 app.include_router(feedback.router, prefix="/feedback", tags=["Feedback"])
 app.include_router(debug.router, prefix="/debug", tags=["Debug"])
+# Pre-v1 paths, kept for existing integrations (same handlers, default tenant for the platform key).
+app.include_router(retrieval.router, prefix="/retrieve", tags=["Legacy"], include_in_schema=False)
+app.include_router(orchestrator.router, prefix="/ask", tags=["Legacy"], include_in_schema=False)

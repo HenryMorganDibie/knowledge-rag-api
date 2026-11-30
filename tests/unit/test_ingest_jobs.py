@@ -39,7 +39,7 @@ class _Session:
 @pytest.mark.asyncio
 async def test_run_sync_records_counts(monkeypatch):
     job = _Job()
-    monkeypatch.setattr(ingest, "AsyncSessionLocal", lambda: _Session(job))
+    monkeypatch.setattr(ingest, "AsyncSessionLocal", lambda *a: _Session(job))
     outcomes = iter([{"action": "ingested", "chunks": 4}, {"action": "skipped", "chunks": 0}])
 
     async def fake_ingest(**kwargs):
@@ -60,7 +60,7 @@ async def test_run_sync_records_counts(monkeypatch):
 async def test_run_sync_records_sanitised_failure(monkeypatch):
     job = _Job()
     session = _Session(job)
-    monkeypatch.setattr(ingest, "AsyncSessionLocal", lambda: session)
+    monkeypatch.setattr(ingest, "AsyncSessionLocal", lambda *a: session)
 
     async def items():
         raise httpx.ConnectError("token=abc123 at https://secret.example")

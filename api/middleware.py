@@ -17,6 +17,8 @@ logger = get_logger("api.access")
 
 # Swagger UI / ReDoc load assets from a CDN, so they get a looser CSP.
 _DOC_PATHS = ("/docs", "/redoc")
+# Document ingestion carries whole files: larger body and time budget.
+_UPLOAD_PATHS = ("/v1/documents",)
 _API_CSP = "default-src 'none'; frame-ancestors 'none'"
 _DOCS_CSP = (
     "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
@@ -54,7 +56,9 @@ class HardeningMiddleware:
         started = time.perf_counter()
         response_started = False
         status_code = 500
-        limit = settings.MAX_REQUEST_BYTES
+        is_upload = path.startswith(_UPLOAD_PATHS)
+        limit = settings.MAX_UPLOAD_BYTES if is_upload else settings.MAX_REQUEST_BYTES
+        timeout = settings.UPLOAD_TIMEOUT_SECONDS if is_upload else settings.REQUEST_TIMEOUT_SECONDS
 
         headers = dict(scope.get("headers") or [])
         declared = headers.get(b"content-length")
@@ -104,7 +108,7 @@ class HardeningMiddleware:
         try:
             await asyncio.wait_for(
                 self.app(scope, limited_receive, send_with_headers),
-                timeout=settings.REQUEST_TIMEOUT_SECONDS,
+                timeout=timeout,
             )
         except _BodyTooLarge:
             if not response_started:

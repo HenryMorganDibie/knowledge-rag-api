@@ -1,6 +1,75 @@
 {
-  "notice": "Fictional sample content written for this demo. 'Lumen Cloud' is not a real company or product. No private or customer data.",
+  "notice": "Fictional sample content written for this demo. 'Lumen Cloud' and 'Kestrel Payments' are not real companies or products. No private or customer data.",
   "collections": [
+    {
+      "id": "kestrel-compliance",
+      "name": "Kestrel Payments Compliance Library",
+      "source_type": "sharepoint",
+      "description": "Policies, procedures and regulatory bulletins of a fictional payment institution: the Warrant compliance wedge.",
+      "simulated_origin": "SharePoint site 'Compliance', library 'Policies and Procedures'",
+      "sample_questions": [
+        "When must a suspicious activity report be filed?",
+        "How quickly do we acknowledge a complaint?",
+        "How long do we keep customer due diligence records?",
+        "How often are high-risk customers reviewed?"
+      ],
+      "documents": [
+        {
+          "id": "sp-aml-policy",
+          "file": "aml-policy.html",
+          "title": "AML-CTF-Policy.pdf",
+          "category_path": "Policies > Financial Crime",
+          "acl_groups": [],
+          "updated_at": "2026-06-30"
+        },
+        {
+          "id": "sp-kyc-procedure",
+          "file": "kyc-procedure.html",
+          "title": "KYC-Procedure.docx",
+          "category_path": "Procedures > Onboarding",
+          "acl_groups": [],
+          "updated_at": "2026-05-12"
+        },
+        {
+          "id": "sp-complaints",
+          "file": "complaints-handling.html",
+          "title": "Complaints-Handling-Procedure.docx",
+          "category_path": "Procedures > Customer",
+          "acl_groups": [],
+          "updated_at": "2026-04-02",
+          "upstream_revision": {
+            "file": "complaints-handling.rev2.html",
+            "change_summary": "Acknowledgement deadline shortened from 2 business days to 1; new 'Vulnerable customers' section."
+          }
+        },
+        {
+          "id": "sp-data-retention",
+          "file": "data-retention.html",
+          "title": "Data-Retention-Schedule.xlsx",
+          "category_path": "Policies > Data",
+          "acl_groups": [],
+          "updated_at": "2026-01-15"
+        },
+        {
+          "id": "sp-bulletin-2026-07",
+          "file": "regulatory-bulletin-2026-07.html",
+          "title": "Regulatory-Bulletin-2026-07.pdf",
+          "category_path": "Regulatory > Bulletins",
+          "acl_groups": [],
+          "updated_at": "2026-07-21"
+        },
+        {
+          "id": "sp-sanctions",
+          "file": "sanctions-screening.html",
+          "title": "Sanctions-Screening-Procedure.docx",
+          "category_path": "Procedures > Restricted",
+          "acl_groups": [
+            "compliance-team"
+          ],
+          "updated_at": "2026-08-08"
+        }
+      ]
+    },
     {
       "id": "lumen-developer-docs",
       "name": "Lumen Cloud Developer Docs",
@@ -14,12 +83,50 @@
         "Why does SAML login fail with a clock skew error?"
       ],
       "documents": [
-        {"id": "d360-authentication", "file": "authentication.html", "title": "Authentication and API Keys", "category_path": "Developer Guide > Security", "acl_groups": [], "updated_at": "2026-08-14"},
-        {"id": "d360-rate-limits", "file": "rate-limits.html", "title": "Rate Limits", "category_path": "Developer Guide > Platform Limits", "acl_groups": [], "updated_at": "2026-07-02",
-         "upstream_revision": {"file": "rate-limits.rev2.html", "change_summary": "Enterprise limit raised to 2,000 requests/minute; new 'Concurrency limits' section."}},
-        {"id": "d360-webhooks", "file": "webhooks.html", "title": "Webhooks", "category_path": "Developer Guide > Events", "acl_groups": [], "updated_at": "2026-06-21"},
-        {"id": "d360-saml-sso", "file": "saml-sso.html", "title": "Configuring SAML Single Sign-On", "category_path": "Administration > Identity", "acl_groups": [], "updated_at": "2026-09-03"},
-        {"id": "d360-error-codes", "file": "error-codes.html", "title": "API Error Codes", "category_path": "Developer Guide > Reference", "acl_groups": [], "updated_at": "2026-05-30"}
+        {
+          "id": "d360-authentication",
+          "file": "authentication.html",
+          "title": "Authentication and API Keys",
+          "category_path": "Developer Guide > Security",
+          "acl_groups": [],
+          "updated_at": "2026-08-14"
+        },
+        {
+          "id": "d360-rate-limits",
+          "file": "rate-limits.html",
+          "title": "Rate Limits",
+          "category_path": "Developer Guide > Platform Limits",
+          "acl_groups": [],
+          "updated_at": "2026-07-02",
+          "upstream_revision": {
+            "file": "rate-limits.rev2.html",
+            "change_summary": "Enterprise limit raised to 2,000 requests/minute; new 'Concurrency limits' section."
+          }
+        },
+        {
+          "id": "d360-webhooks",
+          "file": "webhooks.html",
+          "title": "Webhooks",
+          "category_path": "Developer Guide > Events",
+          "acl_groups": [],
+          "updated_at": "2026-06-21"
+        },
+        {
+          "id": "d360-saml-sso",
+          "file": "saml-sso.html",
+          "title": "Configuring SAML Single Sign-On",
+          "category_path": "Administration > Identity",
+          "acl_groups": [],
+          "updated_at": "2026-09-03"
+        },
+        {
+          "id": "d360-error-codes",
+          "file": "error-codes.html",
+          "title": "API Error Codes",
+          "category_path": "Developer Guide > Reference",
+          "acl_groups": [],
+          "updated_at": "2026-05-30"
+        }
       ]
     },
     {
@@ -35,10 +142,40 @@
         "What is the break-glass admin procedure?"
       ],
       "documents": [
-        {"id": "sp-remote-access-vpn", "file": "remote-access-vpn.html", "title": "Remote-Access-VPN.docx", "category_path": "Shared Documents > Network", "acl_groups": [], "updated_at": "2026-08-28"},
-        {"id": "sp-incident-response", "file": "incident-response.html", "title": "Incident-Response-Runbook.docx", "category_path": "Shared Documents > Runbooks", "acl_groups": [], "updated_at": "2026-09-12"},
-        {"id": "sp-device-policy", "file": "device-policy.html", "title": "Device-and-Encryption-Policy.pdf", "category_path": "Shared Documents > Policies", "acl_groups": [], "updated_at": "2026-04-17"},
-        {"id": "sp-break-glass", "file": "break-glass.html", "title": "Break-Glass-Admin-Access.docx", "category_path": "Shared Documents > Restricted", "acl_groups": ["it-admins"], "updated_at": "2026-09-20"}
+        {
+          "id": "sp-remote-access-vpn",
+          "file": "remote-access-vpn.html",
+          "title": "Remote-Access-VPN.docx",
+          "category_path": "Shared Documents > Network",
+          "acl_groups": [],
+          "updated_at": "2026-08-28"
+        },
+        {
+          "id": "sp-incident-response",
+          "file": "incident-response.html",
+          "title": "Incident-Response-Runbook.docx",
+          "category_path": "Shared Documents > Runbooks",
+          "acl_groups": [],
+          "updated_at": "2026-09-12"
+        },
+        {
+          "id": "sp-device-policy",
+          "file": "device-policy.html",
+          "title": "Device-and-Encryption-Policy.pdf",
+          "category_path": "Shared Documents > Policies",
+          "acl_groups": [],
+          "updated_at": "2026-04-17"
+        },
+        {
+          "id": "sp-break-glass",
+          "file": "break-glass.html",
+          "title": "Break-Glass-Admin-Access.docx",
+          "category_path": "Shared Documents > Restricted",
+          "acl_groups": [
+            "it-admins"
+          ],
+          "updated_at": "2026-09-20"
+        }
       ]
     }
   ]

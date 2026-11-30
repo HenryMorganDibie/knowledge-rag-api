@@ -1,6 +1,6 @@
 """
-Central configuration — all settings loaded from environment variables.
-Swap DATABASE_URL from local PostgreSQL to Aurora by changing the env var.
+Central configuration for Warrant: all settings are loaded from environment
+variables. Swap DATABASE_URL from local PostgreSQL to Aurora by changing the env var.
 """
 
 import json
@@ -59,7 +59,17 @@ class Settings(BaseSettings):
     AZURE_CLIENT_SECRET: str = ""
     SHAREPOINT_SITE_ID: str = ""
 
-    # LLM (orchestrator)
+    # Providers. EMBEDDING_PROVIDER: openai | local (deterministic hashing, no network).
+    # LLM_PROVIDER: openai | anthropic | extractive (no generation: answers are
+    # assembled from retrieved sentences, so every claim is quoted evidence).
+    EMBEDDING_PROVIDER: str = "openai"
+    LLM_PROVIDER: str = "openai"
+    ANTHROPIC_API_KEY: str = ""
+    ANTHROPIC_MODEL: str = "claude-sonnet-5-5"
+    ANTHROPIC_BASE_URL: str = "https://api.anthropic.com"
+    PROVIDER_TIMEOUT_SECONDS: float = 25.0
+
+    # LLM (orchestrator, OpenAI provider)
     LLM_MODEL: str = "gpt-4o"
     LLM_MAX_TOKENS: int = 1024
     LLM_TEMPERATURE: float = 0.0
@@ -68,8 +78,26 @@ class Settings(BaseSettings):
     CHUNK_SIZE: int = 512
     CHUNK_OVERLAP: int = 64
 
+    # Object storage for raw documents and chunk artifacts.
+    # auto = S3/MinIO when S3_ENDPOINT_URL or AWS credentials are set, otherwise off.
+    STORAGE_BACKEND: str = "auto"
+
+    # Uploads (POST /v1/documents/upload). Larger body and time budget than queries.
+    MAX_UPLOAD_BYTES: int = 25 * 1024 * 1024
+    UPLOAD_TIMEOUT_SECONDS: float = 120.0
+    MAX_DOCUMENT_CHARS: int = 2_000_000
+
     # Presigned URL TTL (seconds)
     PRESIGNED_URL_TTL: int = 3600
+
+    # --- Tenancy and identity ---
+    # Postgres row-level security on every tenant-owned table (defence in depth
+    # behind the explicit tenant filter in every query). Requires the app to
+    # connect as a non-superuser role for the policies to bind.
+    ENABLE_ROW_LEVEL_SECURITY: bool = True
+    # End-user tokens minted by a tenant's backend (POST /v1/auth/user-tokens).
+    USER_TOKEN_TTL_SECONDS: int = 3600
+    USER_TOKEN_MAX_TTL_SECONDS: int = 86_400
 
     # --- Public deployment controls ---
     # Server-side key for protected operations (ingestion, feedback, debug,
@@ -98,6 +126,19 @@ class Settings(BaseSettings):
         env_file = ".env"
         case_sensitive = True
         extra = "ignore"
+
+    @property
+    def storage_enabled(self) -> bool:
+        backend = self.STORAGE_BACKEND.strip().lower()
+        if backend == "s3":
+            return True
+        if backend == "none":
+            return False
+        return bool(self.S3_ENDPOINT_URL or (self.AWS_ACCESS_KEY_ID and self.AWS_SECRET_ACCESS_KEY))
+
+    @property
+    def using_default_secret(self) -> bool:
+        return self.SECRET_KEY in ("", "change-me-in-production")
 
     @property
     def allowed_origins(self) -> List[str]:

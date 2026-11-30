@@ -7,10 +7,14 @@ The engine is created lazily so the API (and its demo mode) can start
 without a database; live endpoints then return 503 instead of crashing.
 """
 
+import uuid
+from contextlib import asynccontextmanager
+from typing import AsyncIterator, Optional
+
 from fastapi import HTTPException
+from sqlalchemy import event, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine, async_sessionmaker
-from sqlalchemy.orm import DeclarativeBase
-from sqlalchemy import text
+from sqlalchemy.orm import DeclarativeBase, Session
 
 from core.config import settings
 from core.logger import get_logger
@@ -51,14 +55,48 @@ def AsyncSessionLocal() -> AsyncSession:
     return _sessionmaker()
 
 
-async def get_db() -> AsyncSession:
+@event.listens_for(Session, "after_begin")
+def _bind_tenant(session, transaction, connection) -> None:
+    """
+    Pin each transaction to the session's tenant for row-level security.
+    set_config(..., true) is transaction-local, so the setting can never leak
+    to the next user of a pooled connection.
+    """
+    tenant_id = session.info.get("tenant_id")
+    if tenant_id:
+        connection.execute(text("SELECT set_config('app.tenant_id', :t, true)"), {"t": str(tenant_id)})
+    if session.info.get("bypass_rls"):
+        connection.execute(text("SELECT set_config('app.bypass_rls', 'on', true)"))
+
+
+def _require_database() -> None:
     if not database_configured():
         raise HTTPException(
             status_code=503,
             detail="Live knowledge base unavailable: DATABASE_URL is not configured. "
                    "Use the /demo endpoints for the bundled sample knowledge base.",
         )
+
+
+async def get_db() -> AsyncSession:
+    """Platform-level session (no tenant bound). Only for tenant-independent tables."""
+    _require_database()
     async with AsyncSessionLocal() as session:
+        yield session
+
+
+@asynccontextmanager
+async def tenant_session(tenant_id: Optional[uuid.UUID], *, bypass_rls: bool = False) -> AsyncIterator[AsyncSession]:
+    """
+    Session bound to one tenant. Use for every read or write of customer data.
+    bypass_rls is for platform jobs that must span tenants (anchoring, scheduling).
+    """
+    _require_database()
+    async with AsyncSessionLocal() as session:
+        if tenant_id is not None:
+            session.info["tenant_id"] = str(tenant_id)
+        if bypass_rls:
+            session.info["bypass_rls"] = True
         yield session
 
 
@@ -76,6 +114,7 @@ async def init_db():
         from core import models  # noqa: F401
 
         await conn.run_sync(Base.metadata.create_all)
+        await _upgrade_schema(conn)
 
         # HNSW index for cosine similarity (ANN search)
         await conn.execute(text("""
@@ -92,4 +131,65 @@ async def init_db():
             USING gin(to_tsvector('english', content))
         """))
 
-    logger.info("Database initialised — pgvector, tables, and indexes ready.")
+        await apply_row_level_security(conn)
+
+    logger.info("Database initialised: pgvector, tables, indexes and tenant isolation ready.")
+
+
+async def _upgrade_schema(conn) -> None:
+    """
+    Idempotent in-place upgrade for databases created by the single-tenant
+    version: add tenant columns, backfill them to the default tenant, and
+    widen the source_type enum to free text so new connectors need no DDL.
+    """
+    from core.models import DEFAULT_TENANT_ID, TENANT_TABLES
+
+    await conn.execute(text(
+        "INSERT INTO tenants (id, slug, name, plan, retain_content, settings, is_active, created_at) "
+        "VALUES (:id, 'default', 'Default tenant', 'enterprise', false, '{}', true, now()) "
+        "ON CONFLICT (id) DO NOTHING"
+    ), {"id": DEFAULT_TENANT_ID})
+
+    for table in TENANT_TABLES:
+        await conn.execute(text(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS tenant_id uuid"))
+        await conn.execute(text(f"UPDATE {table} SET tenant_id = :id WHERE tenant_id IS NULL"), {"id": DEFAULT_TENANT_ID})
+        await conn.execute(text(f"ALTER TABLE {table} ALTER COLUMN tenant_id SET NOT NULL"))
+        await conn.execute(text(f"CREATE INDEX IF NOT EXISTS ix_{table}_tenant_id ON {table} (tenant_id)"))
+
+    for ddl in (
+        "ALTER TABLE document_chunks ADD COLUMN IF NOT EXISTS content_hash varchar(64)",
+        "ALTER TABLE document_sources ADD COLUMN IF NOT EXISTS connector_id uuid",
+        "ALTER TABLE ingestion_jobs ADD COLUMN IF NOT EXISTS connector_id uuid",
+        "ALTER TABLE feedback_logs ADD COLUMN IF NOT EXISTS receipt_id varchar(40)",
+        "ALTER TABLE document_sources ALTER COLUMN source_type TYPE varchar(64) USING source_type::text",
+        "ALTER TABLE ingestion_jobs ALTER COLUMN source_type TYPE varchar(64) USING source_type::text",
+        "ALTER TABLE document_sources DROP CONSTRAINT IF EXISTS document_sources_external_id_key",
+        "CREATE UNIQUE INDEX IF NOT EXISTS uq_sources_tenant_external ON document_sources (tenant_id, external_id)",
+        "CREATE INDEX IF NOT EXISTS ix_document_chunks_content_hash ON document_chunks (content_hash)",
+        "UPDATE document_chunks SET content_hash = encode(sha256(convert_to(regexp_replace(btrim(content), '\\s+', ' ', 'g'), 'UTF8')), 'hex') "
+        "WHERE content_hash IS NULL",
+    ):
+        await conn.execute(text(ddl))
+
+
+async def apply_row_level_security(conn) -> None:
+    """
+    Enable (or remove) the tenant isolation policy on every tenant-owned table.
+    FORCE makes the policy bind the table owner too; superusers always bypass
+    RLS, so production should connect as an ordinary role.
+    """
+    from core.models import TENANT_TABLES
+
+    predicate = ("current_setting('app.bypass_rls', true) = 'on' "
+                 "OR tenant_id::text = current_setting('app.tenant_id', true)")
+    for table in TENANT_TABLES:
+        await conn.execute(text(f"DROP POLICY IF EXISTS tenant_isolation ON {table}"))
+        if settings.ENABLE_ROW_LEVEL_SECURITY:
+            await conn.execute(text(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY"))
+            await conn.execute(text(f"ALTER TABLE {table} FORCE ROW LEVEL SECURITY"))
+            await conn.execute(text(
+                f"CREATE POLICY tenant_isolation ON {table} USING ({predicate}) WITH CHECK ({predicate})"
+            ))
+        else:
+            await conn.execute(text(f"ALTER TABLE {table} NO FORCE ROW LEVEL SECURITY"))
+            await conn.execute(text(f"ALTER TABLE {table} DISABLE ROW LEVEL SECURITY"))

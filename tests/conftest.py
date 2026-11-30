@@ -20,9 +20,10 @@ SERVICE_KEY = "test-service-key-0123456789"
 
 
 @pytest.fixture
-def client(monkeypatch):
+def client(request, monkeypatch):
     monkeypatch.setattr(settings, "SERVICE_API_KEY", SERVICE_KEY)
-    monkeypatch.setattr(settings, "DATABASE_URL", "")
+    if "live_settings" not in request.fixturenames:
+        monkeypatch.setattr(settings, "DATABASE_URL", "")
     monkeypatch.setattr(settings, "OPENAI_API_KEY", "")
     monkeypatch.setattr(settings, "AWS_ACCESS_KEY_ID", "")
     monkeypatch.setattr(settings, "AWS_SECRET_ACCESS_KEY", "")
@@ -35,3 +36,21 @@ def client(monkeypatch):
         yield c
     limiter.reset()
     integrations.clear_cache()
+
+
+@pytest.fixture
+def fake_tenant_db(monkeypatch):
+    """Replace tenant-bound sessions with a recorder, for route tests that stub the data layer."""
+    from contextlib import asynccontextmanager
+
+    from core import auth
+
+    opened = []
+
+    @asynccontextmanager
+    async def _session(tenant_id, **kwargs):
+        opened.append(tenant_id)
+        yield None
+
+    monkeypatch.setattr(auth, "tenant_session", _session)
+    return opened

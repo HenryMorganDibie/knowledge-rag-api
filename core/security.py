@@ -8,6 +8,7 @@ Request-level security primitives for a publicly reachable deployment.
   whatever `acl_groups` they put in the request body.
 """
 
+import hashlib
 import hmac
 import math
 import threading
@@ -68,7 +69,7 @@ def rate_limit(bucket: str, limit_setting: str):
 
     async def _dependency(request: Request) -> None:
         limit = getattr(settings, limit_setting)
-        retry_after = limiter.check(f"{bucket}:{client_ip(request)}", limit)
+        retry_after = limiter.check(f"{bucket}:{rate_limit_identity(request)}", limit)
         if retry_after is not None:
             raise HTTPException(
                 status_code=429,
@@ -77,6 +78,17 @@ def rate_limit(bucket: str, limit_setting: str):
             )
 
     return _dependency
+
+
+def rate_limit_identity(request: Request) -> str:
+    """
+    Authenticated callers are limited per credential (so tenants behind one NAT
+    do not share a budget); anonymous callers per client IP.
+    """
+    credential = request.headers.get("x-api-key", "") or request.headers.get("authorization", "")
+    if credential:
+        return "cred:" + hashlib.sha256(credential.encode()).hexdigest()[:20]
+    return "ip:" + client_ip(request)
 
 
 def is_service_caller(request: Request) -> bool:

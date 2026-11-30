@@ -17,6 +17,9 @@ from core.logger import get_logger
 logger = get_logger(__name__)
 
 HEADING_TAGS = {"h1", "h2", "h3", "h4", "h5", "h6"}
+# Never indexed: executable or presentational content.
+SKIPPED_TAGS = {"script", "style", "noscript", "template", "head", "title"}
+STRUCTURAL_PARENTS = {"table", "tr", "td", "th", "img", "figure"} | SKIPPED_TAGS
 
 
 @dataclass
@@ -51,7 +54,14 @@ class StructureAwareChunker:
         heading_stack: List[str] = [base_title] if base_title else []
         current_text_buffer: List[str] = []
         current_heading: Optional[str] = None
+        current_page: Optional[int] = None
         chunk_index = 0
+
+        def page_meta(extra: Optional[dict] = None) -> dict:
+            meta = dict(extra or {})
+            if current_page is not None:
+                meta["page"] = current_page
+            return meta
 
         def flush_text_buffer():
             nonlocal chunk_index
@@ -69,6 +79,7 @@ class StructureAwareChunker:
                     heading=current_heading,
                     section_path=self._build_path(heading_stack),
                     token_count=self._estimate_tokens(sub_chunk),
+                    metadata=page_meta(),
                 ))
                 chunk_index += 1
             current_text_buffer.clear()
@@ -77,11 +88,22 @@ class StructureAwareChunker:
             tag_name = getattr(element, "name", None)
             if tag_name is None:
                 # NavigableString — only collect if not inside a table/img already handled
+                if any(getattr(p, "name", None) in SKIPPED_TAGS for p in element.parents):
+                    continue
                 parent_name = getattr(element.parent, "name", None)
-                if parent_name not in {"table", "tr", "td", "th", "img", "figure"}:
+                if parent_name not in STRUCTURAL_PARENTS:
                     text = str(element).strip()
                     if text:
                         current_text_buffer.append(text)
+                continue
+
+            # Page marker from the PDF parser: chunks never span pages.
+            if element.get("data-page"):
+                flush_text_buffer()
+                try:
+                    current_page = int(element.get("data-page"))
+                except ValueError:
+                    current_page = None
                 continue
 
             # Heading — flush buffer, update stack
@@ -104,6 +126,7 @@ class StructureAwareChunker:
                         heading=current_heading,
                         section_path=self._build_path(heading_stack),
                         token_count=self._estimate_tokens(table_md),
+                        metadata=page_meta(),
                     ))
                     chunk_index += 1
 
@@ -120,7 +143,7 @@ class StructureAwareChunker:
                     heading=current_heading,
                     section_path=self._build_path(heading_stack),
                     token_count=self._estimate_tokens(placeholder),
-                    metadata={"img_src": src, "img_alt": alt},
+                    metadata=page_meta({"img_src": src, "img_alt": alt}),
                 ))
                 chunk_index += 1
 

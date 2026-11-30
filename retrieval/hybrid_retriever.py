@@ -5,7 +5,8 @@ Pipeline:
 1. Vector search — cosine similarity via pgvector HNSW index
 2. BM25 full-text search — PostgreSQL tsvector / tsquery
 3. Reciprocal Rank Fusion (RRF) — merge ranked lists
-4. ACL filtering — remove chunks the requesting user can't see
+4. Tenant + ACL filtering in SQL: chunks of other tenants, withdrawn
+   documents and chunks the caller may not see are never returned
 5. Cross-encoder reranking — sentence-transformers for final ordering
 6. Return top-K with diagnostics metadata
 """
@@ -35,7 +36,7 @@ def _get_reranker():
     return _reranker
 
 
-def _acl_clause(acl_groups: Optional[List[str]]) -> tuple[str, dict]:
+def _acl_clause(acl_groups: Optional[List[str]], column: str = "c.acl_groups") -> tuple[str, dict]:
     """
     Build the ACL predicate for chunk queries. Fails CLOSED.
 
@@ -44,11 +45,29 @@ def _acl_clause(acl_groups: Optional[List[str]]) -> tuple[str, dict]:
       no identity never sees restricted content.
     """
     if not acl_groups:
-        return "AND acl_groups::jsonb = '[]'::jsonb", {}
+        return f"AND {column}::jsonb = '[]'::jsonb", {}
     return (
-        "AND (acl_groups::jsonb = '[]'::jsonb OR acl_groups::jsonb ?| :acl_groups)",
+        f"AND ({column}::jsonb = '[]'::jsonb OR {column}::jsonb ?| :acl_groups)",
         {"acl_groups": list(acl_groups)},
     )
+
+
+# Columns shared by both retrieval legs. Joins give citations a real document
+# title, URL and revision (the chunk alone only knows its section path).
+_SELECT = """
+    c.id::text AS chunk_id,
+    c.source_id::text AS source_id,
+    c.revision_id::text AS revision_id,
+    c.content, c.content_hash, c.section_path, c.heading, c.chunk_type, c.acl_groups, c.metadata,
+    s.title AS document_title, s.url AS document_url, s.external_id, s.source_type,
+    r.revision_number
+"""
+_FROM = """
+    FROM document_chunks c
+    JOIN document_sources s ON s.id = c.source_id
+    JOIN document_revisions r ON r.id = c.revision_id
+    WHERE c.tenant_id = :tenant_id AND s.is_active
+"""
 
 
 @dataclass
@@ -65,6 +84,24 @@ class RetrievedChunk:
     rrf_score: float = 0.0
     rerank_score: Optional[float] = None
     metadata: dict = field(default_factory=dict)
+    revision_id: Optional[str] = None
+    revision_number: Optional[int] = None
+    content_hash: Optional[str] = None
+    document_title: Optional[str] = None
+    document_url: Optional[str] = None
+    external_id: Optional[str] = None
+    source_type: Optional[str] = None
+
+
+def _from_row(row, **scores) -> "RetrievedChunk":
+    return RetrievedChunk(
+        chunk_id=row["chunk_id"], source_id=row["source_id"], content=row["content"],
+        section_path=row["section_path"] or "", heading=row["heading"] or "", chunk_type=row["chunk_type"],
+        acl_groups=row["acl_groups"] or [], metadata=row["metadata"] or {},
+        revision_id=row["revision_id"], revision_number=row["revision_number"], content_hash=row["content_hash"],
+        document_title=row["document_title"], document_url=row["document_url"], external_id=row["external_id"],
+        source_type=row["source_type"], **scores,
+    )
 
 
 async def retrieve(
@@ -75,11 +112,15 @@ async def retrieve(
     vector_top_k: int = None,
     bm25_top_k: int = None,
     diagnostics: bool = False,
+    tenant_id=None,
 ) -> dict:
     """
     Main retrieval entry point.
     Returns top-K reranked chunks with optional diagnostics.
+    tenant_id is required: retrieval never runs unscoped.
     """
+    if tenant_id is None:
+        raise ValueError("retrieve() requires tenant_id")
     top_k = top_k or settings.RETRIEVAL_FINAL_TOP_K
     vector_top_k = vector_top_k or settings.RETRIEVAL_VECTOR_TOP_K
     bm25_top_k = bm25_top_k or settings.RETRIEVAL_BM25_TOP_K
@@ -88,10 +129,10 @@ async def retrieve(
     query_embedding = await embed_query(query)
 
     # 2. Vector search
-    vector_hits = await _vector_search(db, query_embedding, vector_top_k, acl_groups)
+    vector_hits = await _vector_search(db, query_embedding, vector_top_k, acl_groups, tenant_id)
 
     # 3. BM25 full-text search
-    bm25_hits = await _bm25_search(db, query, bm25_top_k, acl_groups)
+    bm25_hits = await _bm25_search(db, query, bm25_top_k, acl_groups, tenant_id)
 
     # 4. RRF merge
     merged = _reciprocal_rank_fusion(vector_hits, bm25_hits)
@@ -131,47 +172,20 @@ async def _vector_search(
     embedding: List[float],
     top_k: int,
     acl_groups: Optional[List[str]],
+    tenant_id,
 ) -> List[RetrievedChunk]:
-    """Cosine similarity search via pgvector HNSW index."""
+    """Cosine similarity search via pgvector HNSW index, scoped to one tenant."""
     embedding_str = "[" + ",".join(str(v) for v in embedding) + "]"
-
     acl_clause, acl_params = _acl_clause(acl_groups)
-    params: dict = {"embedding": embedding_str, "top_k": top_k, **acl_params}
-
+    params: dict = {"embedding": embedding_str, "top_k": top_k, "tenant_id": str(tenant_id), **acl_params}
     sql = text(f"""
-        SELECT
-            id::text AS chunk_id,
-            source_id::text,
-            content,
-            section_path,
-            heading,
-            chunk_type,
-            acl_groups,
-            metadata,
-            1 - (embedding <=> CAST(:embedding AS vector)) AS vector_score
-        FROM document_chunks
-        WHERE 1=1 {acl_clause}
-        ORDER BY embedding <=> CAST(:embedding AS vector)
+        SELECT {_SELECT}, 1 - (c.embedding <=> CAST(:embedding AS vector)) AS vector_score
+        {_FROM} {acl_clause}
+        ORDER BY c.embedding <=> CAST(:embedding AS vector)
         LIMIT :top_k
     """)
-
-    result = await db.execute(sql, params)
-    rows = result.mappings().all()
-
-    return [
-        RetrievedChunk(
-            chunk_id=row["chunk_id"],
-            source_id=row["source_id"],
-            content=row["content"],
-            section_path=row["section_path"] or "",
-            heading=row["heading"] or "",
-            chunk_type=row["chunk_type"],
-            acl_groups=row["acl_groups"] or [],
-            vector_score=float(row["vector_score"]),
-            metadata=row["metadata"] or {},
-        )
-        for row in rows
-    ]
+    rows = (await db.execute(sql, params)).mappings().all()
+    return [_from_row(row, vector_score=float(row["vector_score"])) for row in rows]
 
 
 async def _bm25_search(
@@ -179,45 +193,22 @@ async def _bm25_search(
     query: str,
     top_k: int,
     acl_groups: Optional[List[str]],
+    tenant_id,
 ) -> List[RetrievedChunk]:
     """Full-text search using PostgreSQL tsvector + ts_rank (BM25-style ranking, not true BM25)."""
     acl_clause, acl_params = _acl_clause(acl_groups)
-    params: dict = {"query": query, "top_k": top_k, **acl_params}
-
+    params: dict = {"query": query, "top_k": top_k, "tenant_id": str(tenant_id), **acl_params}
     sql = text(f"""
-        SELECT
-            id::text AS chunk_id,
-            source_id::text,
-            content,
-            section_path,
-            heading,
-            chunk_type,
-            acl_groups,
-            metadata,
-            ts_rank(to_tsvector('english', content), plainto_tsquery('english', :query)) AS bm25_score
-        FROM document_chunks
-        WHERE to_tsvector('english', content) @@ plainto_tsquery('english', :query)
-        {acl_clause}
+        SELECT {_SELECT},
+            ts_rank(to_tsvector('english', c.content), plainto_tsquery('english', :query)) AS bm25_score
+        {_FROM}
+          AND to_tsvector('english', c.content) @@ plainto_tsquery('english', :query)
+          {acl_clause}
         ORDER BY bm25_score DESC
         LIMIT :top_k
     """)
-
-    result = await db.execute(sql, params)
-    rows = result.mappings().all()
-
-    return [
-        RetrievedChunk(
-            chunk_id=row["chunk_id"],
-            source_id=row["source_id"],
-            content=row["content"],
-            section_path=row["section_path"] or "",
-            heading=row["heading"] or "",
-            chunk_type=row["chunk_type"],
-            acl_groups=row["acl_groups"] or [],
-            metadata=row["metadata"] or {},
-        )
-        for row in rows
-    ]
+    rows = (await db.execute(sql, params)).mappings().all()
+    return [_from_row(row) for row in rows]
 
 
 def _reciprocal_rank_fusion(
@@ -271,4 +262,11 @@ def _chunk_to_dict(chunk: RetrievedChunk) -> dict:
         "vector_score": chunk.vector_score,
         "rrf_score": round(chunk.rrf_score, 4),
         "rerank_score": round(chunk.rerank_score, 4) if chunk.rerank_score is not None else None,
+        "revision_id": chunk.revision_id,
+        "revision_number": chunk.revision_number,
+        "content_hash": chunk.content_hash,
+        "document_title": chunk.document_title,
+        "document_url": chunk.document_url,
+        "external_id": chunk.external_id,
+        "page": (chunk.metadata or {}).get("page"),
     }

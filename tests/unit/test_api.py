@@ -114,31 +114,26 @@ def test_ingest_unconfigured_connector_is_503(client, monkeypatch):
     assert "DOCUMENT360_API_KEY" in r.json()["detail"]
 
 
-def test_anonymous_acl_groups_are_ignored(client, monkeypatch):
+def test_anonymous_acl_groups_are_ignored(client, monkeypatch, fake_tenant_db):
     """Client-supplied acl_groups must not widen access for anonymous callers."""
     captured = {}
 
-    async def fake_retrieve(db, query, acl_groups, top_k, diagnostics):
+    async def fake_retrieve(db, query, acl_groups, top_k, diagnostics, tenant_id):
         captured["acl_groups"] = acl_groups
+        captured["tenant_id"] = tenant_id
         return {"query": query, "chunks": [], "total_retrieved": 0}
 
-    async def fake_db():
-        yield None
+    from api.routes.v1 import query
 
-    from api.main import app
-    from api.routes import retrieval
-    from core.database import get_db
-
-    monkeypatch.setattr(retrieval, "retrieve", fake_retrieve)
+    monkeypatch.setattr(query, "retrieve", fake_retrieve)
     monkeypatch.setattr(settings, "ALLOW_ANONYMOUS_LIVE_QUERIES", True)
-    app.dependency_overrides[get_db] = fake_db
-    try:
-        client.post("/retrieve/", json={"query": "salary", "acl_groups": ["hr", "admins"]})
-        assert captured["acl_groups"] == []
-        client.post("/retrieve/", json={"query": "salary", "acl_groups": ["hr"]}, headers={"X-API-Key": SERVICE_KEY})
-        assert captured["acl_groups"] == ["hr"]
-    finally:
-        app.dependency_overrides.clear()
+    client.post("/retrieve/", json={"query": "salary", "acl_groups": ["hr", "admins"]})
+    assert captured["acl_groups"] == []
+    client.post("/retrieve/", json={"query": "salary", "acl_groups": ["hr"]}, headers={"X-API-Key": SERVICE_KEY})
+    assert captured["acl_groups"] == ["hr"]
+    client.post("/v1/retrieve", json={"query": "salary", "acl_groups": ["hr"]},
+                headers={"Authorization": f"Bearer {SERVICE_KEY}"})
+    assert captured["acl_groups"] == ["hr"]
 
 
 def test_integration_status_without_config(client):

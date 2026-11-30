@@ -1,0 +1,8 @@
+{"id": "ld-01", "collection": "lumen-developer-docs", "query": "What happens when I exceed the rate limit?", "expected_documents": ["d360-rate-limits"], "answerable": true, "must_contain": ["429"]}
+{"id": "ld-02", "collection": "lumen-developer-docs", "query": "How do I verify a webhook signature?", "expected_documents": ["d360-webhooks"], "answerable": true, "must_contain": ["signature"]}
+{"id": "ld-03", "collection": "lumen-developer-docs", "query": "How do I authenticate API requests?", "expected_documents": ["d360-authentication"], "answerable": true, "must_contain": []}
+{"id": "ld-04", "collection": "lumen-developer-docs", "query": "Why does SAML login fail with a clock skew error?", "expected_documents": ["d360-saml-sso"], "answerable": true, "must_contain": []}
+{"id": "li-01", "collection": "lumen-it-operations", "query": "What is the response time for a SEV1 incident?", "expected_documents": ["sp-incident-response"], "answerable": true, "must_contain": ["15 minutes"]}
+{"id": "li-02", "collection": "lumen-it-operations", "query": "What must I do if my laptop is lost?", "expected_documents": ["sp-device-policy"], "answerable": true, "must_contain": []}
+{"id": "li-03", "collection": "lumen-it-operations", "query": "How do I connect to the VPN from home?", "expected_documents": ["sp-remote-access-vpn"], "answerable": true, "must_contain": []}
+{"id": "li-04", "collection": "lumen-it-operations", "query": "What is the break-glass admin procedure?", "expected_documents": [], "answerable": false, "must_contain": [], "note": "Restricted to it-admins: anonymous callers must not receive it."}

@@ -1,13 +1,13 @@
-"""Feedback API — thumbs up/down and failure category capture."""
+"""Feedback API: thumbs up/down and failure category capture."""
 
 from typing import List, Literal, Optional
-from datetime import datetime
+
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
-from core.database import get_db
-from core.models import FeedbackLog
-from core.security import rate_limit, require_service_key
+from core.auth import Context, context
+from core.models import FeedbackLog, utcnow
+from core.security import rate_limit
 
 router = APIRouter()
 
@@ -21,27 +21,22 @@ class FeedbackRequest(BaseModel):
     ]] = None
     comment: Optional[str] = Field(default=None, max_length=2000)
     chunk_ids: Optional[List[str]] = Field(default=None, max_length=50)
+    receipt_id: Optional[str] = Field(default=None, max_length=40)
     user_id: Optional[str] = Field(default=None, max_length=256)
 
 
-@router.post("/", dependencies=[Depends(require_service_key),
-                                Depends(rate_limit("query", "RATE_LIMIT_QUERY_PER_MINUTE"))])
-async def submit_feedback(request: FeedbackRequest, db=Depends(get_db)):
+@router.post("/", dependencies=[Depends(rate_limit("query", "RATE_LIMIT_QUERY_PER_MINUTE"))])
+async def submit_feedback(request: FeedbackRequest, ctx: Context = Depends(context("feedback"))):
     """
-    Record thumbs up/down feedback with optional failure category.
-    Requires X-API-Key: feedback persists query text, so it is accepted only
-    from the trusted application backend, not from anonymous browsers.
+    Record thumbs up/down feedback with an optional failure category and receipt.
+    Requires the 'feedback' scope: feedback persists query text, so it is
+    accepted only from the tenant's backend, not from anonymous browsers.
     """
     log = FeedbackLog(
-        query=request.query,
-        answer=request.answer,
-        rating=request.rating,
-        failure_category=request.failure_category,
-        comment=request.comment,
-        chunk_ids=request.chunk_ids or [],
-        user_id=request.user_id,
-        created_at=datetime.utcnow(),
+        tenant_id=ctx.tenant_id, query=request.query, answer=request.answer, rating=request.rating,
+        failure_category=request.failure_category, comment=request.comment, chunk_ids=request.chunk_ids or [],
+        receipt_id=request.receipt_id, user_id=request.user_id, created_at=utcnow(),
     )
-    db.add(log)
-    await db.commit()
+    ctx.db.add(log)
+    await ctx.db.commit()
     return {"status": "recorded", "feedback_id": str(log.id)}

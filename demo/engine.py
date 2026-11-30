@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 from ingestion.processors.chunker import StructureAwareChunker
+from orchestrator import extractive
 from retrieval.hybrid_retriever import RetrievedChunk, _reciprocal_rank_fusion
 from storage.s3_client import compute_fingerprint
 
@@ -54,34 +55,8 @@ IMPLEMENTATION = {
     "answer": "extractive sentence selection with citations; no LLM call. Live: grounded generation via the configured LLM",
 }
 
-_STOPWORDS = frozenset("""
-a an and are as at be been but by can do does for from has have how i if in into is it its
-me my no not of on or our should so than that the their them then there these they this to
-use used using was we what when where which who why will with without you your
-""".split())
-
-_TOKEN_RE = re.compile(r"[a-z0-9]+(?:_[a-z0-9]+)*")
+from core.text import tokenize  # noqa: E402  (shared with verification and local embeddings)
 _SENTENCE_RE = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9])")
-
-
-def _stem(word: str) -> str:
-    """Tiny suffix stemmer: enough to conflate authenticate/authenticated, policy/policies."""
-    if word.endswith("ies") and len(word) > 4:
-        return word[:-3] + "y"
-    for suffix in ("ing", "ed", "s"):
-        if not word.endswith(suffix) or len(word) - len(suffix) < 3:
-            continue
-        if (suffix == "ed" and word.endswith("eed")) or (suffix == "s" and word.endswith("ss")):
-            continue  # exceed, access: not inflections
-        word = word[: -len(suffix)]
-        break
-    if word.endswith("e") and len(word) >= 4:
-        word = word[:-1]
-    return word
-
-
-def tokenize(text: str) -> List[str]:
-    return [_stem(w) for w in _TOKEN_RE.findall(text.lower()) if w not in _STOPWORDS and len(w) > 1]
 
 
 def _hash(feature: str) -> int:
@@ -366,55 +341,27 @@ def answer(collection_id: str, query: str, top_k: int = 5, mode: str = "hybrid")
         if (c["bm25_score"] or 0) >= ANSWER_MIN_BM25 or (c["vector_score"] or 0) >= ANSWER_MIN_VECTOR
     ][:3]
 
-    # Rank candidate sentences/rows across all evidence chunks by IDF-weighted
-    # query-term overlap, so specific matches beat generic introductions.
-    store = get_demo_store()
-    visible = _visible_chunks(store.collections[collection_id])
-    df: Dict[str, int] = {}
-    for c in visible:
-        for t in set(c.tokens):
-            df[t] = df.get(t, 0) + 1
-    n = len(visible)
-    q_terms = set(tokenize(query))
-    candidates = []  # (score, chunk_rank, chunk, unit)
-    idf = lambda terms: sum(math.log(1 + n / df.get(t, 1)) for t in terms)  # noqa: E731
-    for rank, chunk in enumerate(evidence):
-        # A matching section heading is strong evidence that its sentences answer the question.
-        # The document's own title (top-level section) is excluded: it matches everything in the doc.
-        is_subsection = ">" in (chunk.get("section_path") or "")
-        heading_bonus = 0.5 * idf(q_terms & set(tokenize(chunk.get("heading") or ""))) if is_subsection else 0.0
-        units = _units(chunk)
-        for pos, unit in enumerate(units):
-            matched = q_terms & set(tokenize(unit))
-            if matched:
-                candidates.append((idf(matched) + heading_bonus, rank, chunk, unit, units[pos + 1:pos + 2]))
-    candidates.sort(key=lambda x: (-x[0], x[1]))
-
+    # Same composer as the live extractive provider: sentences are selected by
+    # IDF-weighted query coverage and quoted verbatim with [n] markers.
+    _, chosen = extractive.compose(query, evidence)
     picked: List[tuple] = []  # (citation_index, sentence)
     citations = []
     cited: Dict[str, int] = {}
-    if candidates:
-        best = candidates[0][0]
-        for score, _, chunk, unit, _following in candidates:
-            if len(picked) == 3 or score < 0.75 * best:
-                break
-            if chunk["chunk_id"] not in cited:
-                cited[chunk["chunk_id"]] = len(citations) + 1
-                citations.append({
-                    "index": cited[chunk["chunk_id"]],
-                    "chunk_id": chunk["chunk_id"],
-                    "document_id": chunk["source_id"],
-                    "document_title": chunk["document_title"],
-                    "source_type": chunk["source_type"],
-                    "section_path": chunk["section_path"],
-                    "heading": chunk["heading"],
-                    "excerpt": chunk["content"][:200] + "..." if len(chunk["content"]) > 200 else chunk["content"],
-                })
-            picked.append((cited[chunk["chunk_id"]], unit))
-        # A lone prose sentence usually needs the one after it for context.
-        top_chunk, following = candidates[0][2], candidates[0][4]
-        if len(picked) == 1 and top_chunk["chunk_type"] == "text" and following:
-            picked.append((picked[0][0], following[0]))
+    for p in chosen:
+        chunk = evidence[p.citation_index - 1]
+        if chunk["chunk_id"] not in cited:
+            cited[chunk["chunk_id"]] = len(citations) + 1
+            citations.append({
+                "index": cited[chunk["chunk_id"]],
+                "chunk_id": chunk["chunk_id"],
+                "document_id": chunk["source_id"],
+                "document_title": chunk["document_title"],
+                "source_type": chunk["source_type"],
+                "section_path": chunk["section_path"],
+                "heading": chunk["heading"],
+                "excerpt": chunk["content"][:200] + "..." if len(chunk["content"]) > 200 else chunk["content"],
+            })
+        picked.append((cited[chunk["chunk_id"]], p.text))
 
     if picked:
         answer_text = " ".join(f"{u} [{i}]" for i, u in picked)

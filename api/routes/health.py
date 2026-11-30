@@ -1,5 +1,5 @@
 """Health check endpoints."""
-from datetime import datetime
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, Request
 
@@ -13,7 +13,7 @@ router = APIRouter()
 @router.get("/")
 async def health():
     """Liveness: the process is up. Does not check dependencies."""
-    return {"status": "ok", "timestamp": datetime.utcnow().isoformat()}
+    return {"status": "ok", "timestamp": datetime.now(timezone.utc).isoformat()}
 
 
 @router.get("/ready", dependencies=[Depends(rate_limit("status", "RATE_LIMIT_STATUS_PER_MINUTE"))])

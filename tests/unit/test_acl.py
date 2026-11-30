@@ -5,6 +5,8 @@ import pytest
 from retrieval import hybrid_retriever as hr
 from retrieval.hybrid_retriever import _acl_clause
 
+TENANT = "00000000-0000-4000-8000-0000000000aa"
+
 
 def test_no_groups_is_public_only():
     for groups in (None, []):
@@ -44,13 +46,21 @@ class _FakeDB:
 @pytest.mark.parametrize("groups", [None, [], ["engineering"]])
 async def test_vector_search_always_filters_by_acl(groups):
     db = _FakeDB()
-    await hr._vector_search(db, [0.1, 0.2], 5, groups)
+    await hr._vector_search(db, [0.1, 0.2], 5, groups, TENANT)
     assert "acl_groups" in db.sql
+    assert "c.tenant_id = :tenant_id" in db.sql and db.params["tenant_id"] == TENANT
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("groups", [None, [], ["engineering"]])
 async def test_bm25_search_always_filters_by_acl(groups):
     db = _FakeDB()
-    await hr._bm25_search(db, "sso", 5, groups)
+    await hr._bm25_search(db, "sso", 5, groups, TENANT)
     assert "acl_groups" in db.sql
+    assert "c.tenant_id = :tenant_id" in db.sql and db.params["tenant_id"] == TENANT
+
+
+@pytest.mark.asyncio
+async def test_retrieve_refuses_to_run_without_tenant():
+    with pytest.raises(ValueError):
+        await hr.retrieve(_FakeDB(), "anything")

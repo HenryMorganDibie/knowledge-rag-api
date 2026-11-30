@@ -1,0 +1,40 @@
+"""Retrieval and grounded answers (v1)."""
+
+from fastapi import APIRouter, Depends
+
+from api.routes.v1.schemas import QueryRequest, RetrieveRequest
+from core.auth import Context, context
+from core.security import rate_limit
+from orchestrator.answer_engine import answer
+from retrieval.hybrid_retriever import retrieve
+
+router = APIRouter()
+_query_limit = Depends(rate_limit("query", "RATE_LIMIT_QUERY_PER_MINUTE"))
+
+
+async def run_retrieve(body: RetrieveRequest, ctx: Context) -> dict:
+    groups = ctx.principal.resolve_groups(body.acl_groups)
+    result = await retrieve(db=ctx.db, query=body.query, acl_groups=groups, top_k=body.top_k,
+                            diagnostics=body.diagnostics, tenant_id=ctx.tenant_id)
+    if body.diagnostics:
+        result["diagnostics"]["acl_groups_applied"] = groups
+    return result
+
+
+async def run_ask(body: QueryRequest, ctx: Context) -> dict:
+    groups = ctx.principal.resolve_groups(body.acl_groups)
+    result = await answer(ctx.db, body.query, acl_groups=groups, top_k=body.top_k, tenant_id=ctx.tenant_id)
+    result.pop("context", None)
+    return result
+
+
+@router.post("/retrieve", dependencies=[_query_limit])
+async def retrieve_endpoint(body: RetrieveRequest, ctx: Context = Depends(context("query"))):
+    """Hybrid retrieval (vector + full-text, RRF, optional rerank), tenant and ACL scoped."""
+    return await run_retrieve(body, ctx)
+
+
+@router.post("/ask", dependencies=[_query_limit])
+async def ask_endpoint(body: QueryRequest, ctx: Context = Depends(context("query"))):
+    """Grounded answer with an inline citation after every sentence."""
+    return await run_ask(body, ctx)

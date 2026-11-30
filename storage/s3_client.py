@@ -5,6 +5,7 @@ Set S3_ENDPOINT_URL in .env to point at MinIO for local dev.
 
 import json
 import hashlib
+import re
 from typing import Optional
 
 import boto3
@@ -27,15 +28,24 @@ def _get_client():
     return boto3.client("s3", **kwargs)
 
 
+def _safe_segment(value: str) -> str:
+    """Object-key segment from an external ID (which may contain slashes or spaces)."""
+    cleaned = re.sub(r"[^A-Za-z0-9._=-]+", "_", value).strip("._")
+    return cleaned[:200] or hashlib.sha256(value.encode()).hexdigest()[:32]
+
+
 def upload_raw_document(
     content: bytes,
     source_type: str,
     external_id: str,
     filename: str,
     revision: int,
-) -> str:
-    """Upload raw source file to S3. Returns the S3 key."""
-    key = f"raw/{source_type}/{external_id}/rev_{revision}/{filename}"
+    tenant_id: Optional[str] = None,
+) -> Optional[str]:
+    """Upload raw source file. Returns the object key, or None when storage is disabled."""
+    if not settings.storage_enabled:
+        return None
+    key = f"{tenant_id or 'default'}/raw/{source_type}/{_safe_segment(external_id)}/rev_{revision}/{filename}"
     client = _get_client()
     client.put_object(
         Bucket=settings.S3_BUCKET_RAW,
@@ -47,9 +57,12 @@ def upload_raw_document(
     return key
 
 
-def upload_chunk_artifact(chunk_data: dict, source_id: str, chunk_index: int) -> str:
-    """Serialize and store chunk JSON artifact. Returns the S3 key."""
-    key = f"chunks/{source_id}/chunk_{chunk_index:05d}.json"
+def upload_chunk_artifact(chunk_data: dict, source_id: str, chunk_index: int,
+                          revision_id: Optional[str] = None, tenant_id: Optional[str] = None) -> Optional[str]:
+    """Store a chunk JSON artifact (immutable per revision). Returns the key, or None when storage is disabled."""
+    if not settings.storage_enabled:
+        return None
+    key = f"{tenant_id or 'default'}/chunks/{source_id}/{revision_id or 'current'}/chunk_{chunk_index:05d}.json"
     client = _get_client()
     client.put_object(
         Bucket=settings.S3_BUCKET_ARTIFACTS,
