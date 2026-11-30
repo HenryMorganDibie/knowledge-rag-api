@@ -15,6 +15,7 @@ import uuid
 from typing import List, Optional
 
 from core.config import settings
+from core.errors import UpstreamUnavailable
 from core.logger import get_logger
 from orchestrator import extractive
 from providers.llm import get_llm
@@ -91,7 +92,14 @@ async def generate(query: str, chunks: List[dict]) -> tuple[str, str, bool]:
     if not llm.generative:
         text, _ = extractive.compose(query, chunks)
         return text, "extractive", False
-    raw = await llm.complete(SYSTEM_PROMPT, f"CONTEXT:\n{build_context(chunks)}\n\nQUESTION: {query}")
+    try:
+        raw = await llm.complete(SYSTEM_PROMPT, f"CONTEXT:\n{build_context(chunks)}\n\nQUESTION: {query}")
+    except UpstreamUnavailable as e:
+        if not settings.LLM_FALLBACK_EXTRACTIVE:
+            raise
+        logger.warning(f"{llm.name} unavailable ({e.reason}); answering extractively")
+        text, _ = extractive.compose(query, chunks)
+        return text, f"extractive (fallback: {llm.name} unavailable)", False
     if not raw or raw.strip().startswith(INSUFFICIENT):
         return "", f"{llm.name}:{llm.model}", True
     return raw.strip(), f"{llm.name}:{llm.model}", True

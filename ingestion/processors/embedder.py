@@ -16,4 +16,4 @@ async def embed_texts(texts: List[str]) -> List[List[float]]:
 
 
 async def embed_query(query: str) -> List[float]:
-    return (await embed_texts([query]))[0]
+    return (await get_embedder().embed([query], query=True))[0]

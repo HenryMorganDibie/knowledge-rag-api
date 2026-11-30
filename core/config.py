@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     # Database (local pgvector or Aurora PostgreSQL). Empty = not configured:
     # live endpoints return 503 and the demo mode remains available.
     DATABASE_URL: str = ""
+    # Optional search_path for every connection, e.g. "warrant,extensions" to keep
+    # Warrant's tables in a private schema (on Supabase: out of the public REST API).
+    DATABASE_SEARCH_PATH: str = ""
     DATABASE_POOL_SIZE: int = 10
     DATABASE_MAX_OVERFLOW: int = 20
     # Fail startup if the database cannot be initialised (use for live deployments).
@@ -59,14 +62,24 @@ class Settings(BaseSettings):
     AZURE_CLIENT_SECRET: str = ""
     SHAREPOINT_SITE_ID: str = ""
 
-    # Providers. EMBEDDING_PROVIDER: openai | local (deterministic hashing, no network).
-    # LLM_PROVIDER: openai | anthropic | extractive (no generation: answers are
+    # Providers. EMBEDDING_PROVIDER: openai | gemini | local (deterministic hashing, no network).
+    # LLM_PROVIDER: openai | anthropic | gemini | extractive (no generation: answers are
     # assembled from retrieved sentences, so every claim is quoted evidence).
     EMBEDDING_PROVIDER: str = "openai"
     LLM_PROVIDER: str = "openai"
     ANTHROPIC_API_KEY: str = ""
     ANTHROPIC_MODEL: str = "claude-sonnet-5-5"
     ANTHROPIC_BASE_URL: str = "https://api.anthropic.com"
+    # Google Gemini (Gemini API keys from Google AI Studio). GEMINI_FALLBACK_MODELS
+    # are tried in order when the primary model is overloaded or retired.
+    GEMINI_API_KEY: str = ""
+    GEMINI_MODEL: str = "gemini-3.8-flash"
+    GEMINI_FALLBACK_MODELS: str = "gemini-flash-latest,gemini-3.5-flash,gemini-flash-lite-latest"
+    GEMINI_EMBEDDING_MODEL: str = "gemini-embedding-001"
+    GEMINI_BASE_URL: str = "https://generativelanguage.googleapis.com/v1beta"
+    # If the configured model is unavailable, answer extractively (still verified
+    # and receipted) instead of failing the request.
+    LLM_FALLBACK_EXTRACTIVE: bool = True
     PROVIDER_TIMEOUT_SECONDS: float = 25.0
 
     # LLM (orchestrator, OpenAI provider)
@@ -104,6 +117,8 @@ class Settings(BaseSettings):
     # Scheduler: connector syncs, webhook retries, receipt anchoring. Run it from
     # an external cron (POST /v1/admin/scheduler/tick) or in-process.
     SCHEDULER_ENABLED: bool = False
+    # Vercel Cron sends "Authorization: Bearer $CRON_SECRET" with a GET request.
+    CRON_SECRET: str = ""
     SCHEDULER_INTERVAL_SECONDS: int = 300
     SCHEDULER_MAX_SYNCS_PER_TICK: int = 5
 

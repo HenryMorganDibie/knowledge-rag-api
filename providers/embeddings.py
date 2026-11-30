@@ -2,6 +2,8 @@
 Embedding providers.
 
 - openai: text-embedding-3-* via the OpenAI API (batched, 100 texts per call).
+- gemini: gemini-embedding-001 via the Gemini API, truncated to EMBEDDING_DIM
+          (Matryoshka representation), with query/document task types.
 - local:  deterministic signed feature hashing of words and character trigrams.
           No network, no cost, no data leaves the deployment. Retrieval quality
           is below a neural model, but it is exact-match friendly, which suits
@@ -29,7 +31,7 @@ logger = get_logger(__name__)
 class EmbeddingProvider(Protocol):
     name: str
 
-    async def embed(self, texts: List[str]) -> List[List[float]]: ...
+    async def embed(self, texts: List[str], *, query: bool = False) -> List[List[float]]: ...
 
 
 def hashed_embedding(text: str, dim: int) -> List[float]:
@@ -57,7 +59,7 @@ class LocalHashEmbeddings:
     def __init__(self, dim: int):
         self.dim = dim
 
-    async def embed(self, texts: List[str]) -> List[List[float]]:
+    async def embed(self, texts: List[str], *, query: bool = False) -> List[List[float]]:
         return [hashed_embedding(t, self.dim) for t in texts]
 
 
@@ -71,7 +73,7 @@ class OpenAIEmbeddings:
         self.model = model
         self._client = openai.AsyncOpenAI(api_key=api_key, timeout=settings.PROVIDER_TIMEOUT_SECONDS)
 
-    async def embed(self, texts: List[str]) -> List[List[float]]:
+    async def embed(self, texts: List[str], *, query: bool = False) -> List[List[float]]:
         out: List[List[float]] = []
         for i in range(0, len(texts), self.batch_size):
             batch = texts[i:i + self.batch_size]
@@ -84,10 +86,53 @@ class OpenAIEmbeddings:
         return out
 
 
+class GeminiEmbeddings:
+    name = "gemini"
+    batch_size = 100
+
+    def __init__(self, api_key: str, model: str, dim: int, base_url: str, transport=None):
+        if not api_key:
+            raise UpstreamUnavailable("Embeddings", "GEMINI_API_KEY is not configured")
+        self._api_key, self.model, self.dim = api_key, model, dim
+        self._url = f"{base_url.rstrip('/')}/models/{model}:batchEmbedContents"
+        self._transport = transport
+
+    async def embed(self, texts: List[str], *, query: bool = False) -> List[List[float]]:
+        import asyncio
+
+        import httpx
+        task = "RETRIEVAL_QUERY" if query else "RETRIEVAL_DOCUMENT"
+        out: List[List[float]] = []
+        async with httpx.AsyncClient(timeout=settings.PROVIDER_TIMEOUT_SECONDS, transport=self._transport) as client:
+            for i in range(0, len(texts), self.batch_size):
+                batch = texts[i:i + self.batch_size]
+                body = {"requests": [{"model": f"models/{self.model}", "content": {"parts": [{"text": t or " "}]},
+                                      "taskType": task, "outputDimensionality": self.dim} for t in batch]}
+                for attempt in range(3):
+                    try:
+                        resp = await client.post(self._url, json=body, headers={"x-goog-api-key": self._api_key})
+                    except httpx.HTTPError as e:
+                        raise UpstreamUnavailable("Embeddings", f"provider unreachable ({type(e).__name__})") from e
+                    if resp.status_code in (429, 500, 503) and attempt < 2:
+                        await asyncio.sleep(1.5 * (attempt + 1))
+                        continue
+                    break
+                if resp.status_code != 200:
+                    raise UpstreamUnavailable("Embeddings", f"provider returned HTTP {resp.status_code}")
+                vectors = [e["values"] for e in resp.json().get("embeddings", [])]
+                if len(vectors) != len(batch) or any(len(v) != self.dim for v in vectors):
+                    raise UpstreamUnavailable("Embeddings", "provider returned unexpected embedding shapes")
+                out.extend(vectors)
+        return out
+
+
 def get_embedder() -> EmbeddingProvider:
     provider = settings.EMBEDDING_PROVIDER.strip().lower()
     if provider == "local":
         return LocalHashEmbeddings(settings.EMBEDDING_DIM)
     if provider == "openai":
         return OpenAIEmbeddings(settings.OPENAI_API_KEY, settings.EMBEDDING_MODEL)
+    if provider == "gemini":
+        return GeminiEmbeddings(settings.GEMINI_API_KEY, settings.GEMINI_EMBEDDING_MODEL, settings.EMBEDDING_DIM,
+                                settings.GEMINI_BASE_URL)
     raise UpstreamUnavailable("Embeddings", f"unknown EMBEDDING_PROVIDER '{provider}'")

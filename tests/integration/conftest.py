@@ -56,6 +56,16 @@ async def fetch(sql: str, params: dict = None, *, as_app: bool = True, tenant_id
         await engine.dispose()
 
 
+async def execute(sql: str, *, as_app: bool = False) -> None:
+    """Run a statement that returns no rows (DDL)."""
+    engine = create_async_engine(app_url() if as_app else ADMIN_URL)
+    try:
+        async with engine.begin() as conn:
+            await conn.execute(text(sql))
+    finally:
+        await engine.dispose()
+
+
 @pytest.fixture
 def live_settings(monkeypatch):
     if not ADMIN_URL:

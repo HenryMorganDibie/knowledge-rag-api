@@ -3,11 +3,13 @@ Answer-generation providers.
 
 - openai:     Chat Completions.
 - anthropic:  Messages API over HTTPS (no SDK dependency).
+- gemini:     Google Gemini API generateContent, with retries and fallback models.
 - extractive: no generation. The answer engine assembles the answer from
               retrieved sentences, so every claim is verbatim evidence. The
               safest mode for regulated content and the default for offline use.
 """
 
+import asyncio
 from typing import Optional, Protocol
 
 import httpx
@@ -81,6 +83,50 @@ class AnthropicLLM:
         return "".join(b.get("text", "") for b in blocks if b.get("type") == "text").strip()
 
 
+class GeminiLLM:
+    name = "gemini"
+    generative = True
+
+    def __init__(self, api_key: str, model: str, fallbacks: str, base_url: str,
+                 transport: Optional[httpx.AsyncBaseTransport] = None):
+        if not api_key:
+            raise UpstreamUnavailable("LLM", "GEMINI_API_KEY is not configured")
+        self._api_key = api_key
+        self.models = [model] + [m.strip() for m in fallbacks.split(",") if m.strip() and m.strip() != model]
+        self.model = model
+        self._base = base_url.rstrip("/")
+        self._transport = transport
+
+    async def complete(self, system: str, user: str, *, max_tokens: Optional[int] = None) -> str:
+        body = {
+            "systemInstruction": {"parts": [{"text": system}]},
+            "contents": [{"role": "user", "parts": [{"text": user}]}],
+            "generationConfig": {"maxOutputTokens": max_tokens or settings.LLM_MAX_TOKENS,
+                                 "temperature": settings.LLM_TEMPERATURE},
+        }
+        headers = {"x-goog-api-key": self._api_key, "content-type": "application/json"}
+        last = "no model available"
+        async with httpx.AsyncClient(timeout=settings.PROVIDER_TIMEOUT_SECONDS, transport=self._transport) as client:
+            for model in self.models:
+                for attempt in range(2):
+                    try:
+                        resp = await client.post(f"{self._base}/models/{model}:generateContent", json=body, headers=headers)
+                    except httpx.HTTPError as e:
+                        last = f"unreachable ({type(e).__name__})"
+                        break
+                    if resp.status_code == 200:
+                        self.model = model
+                        candidates = resp.json().get("candidates") or []
+                        parts = ((candidates[0].get("content") or {}).get("parts") or []) if candidates else []
+                        return "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
+                    last = f"HTTP {resp.status_code}"
+                    if resp.status_code in (429, 500, 503) and attempt == 0:
+                        await asyncio.sleep(1.0)
+                        continue
+                    break   # 404 (retired model), 400, or a second failure: try the next model
+        raise UpstreamUnavailable("LLM", f"Gemini unavailable ({last})")
+
+
 class ExtractiveLLM:
     """Marker provider: the answer engine composes answers from evidence instead of generating them."""
     name = "extractive"
@@ -99,4 +145,7 @@ def get_llm() -> LLMProvider:
         return OpenAILLM(settings.OPENAI_API_KEY, settings.LLM_MODEL)
     if provider == "anthropic":
         return AnthropicLLM(settings.ANTHROPIC_API_KEY, settings.ANTHROPIC_MODEL, settings.ANTHROPIC_BASE_URL)
+    if provider == "gemini":
+        return GeminiLLM(settings.GEMINI_API_KEY, settings.GEMINI_MODEL, settings.GEMINI_FALLBACK_MODELS,
+                         settings.GEMINI_BASE_URL)
     raise UpstreamUnavailable("LLM", f"unknown LLM_PROVIDER '{provider}'")

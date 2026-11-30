@@ -3,7 +3,7 @@
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from tests.integration.conftest import app_url, fetch, requires_db, run
+from tests.integration.conftest import app_url, execute, fetch, requires_db, run
 from tests.integration.helpers import ADMIN
 
 pytestmark = requires_db
@@ -39,3 +39,14 @@ def test_legacy_rows_move_to_default_tenant(live_settings, request):
     cols = run(fetch("SELECT data_type FROM information_schema.columns "
                      "WHERE table_name = 'document_sources' AND column_name = 'source_type'", as_app=False))
     assert cols[0][0] == "character varying"
+
+
+def test_private_schema_via_search_path_and_migrate_endpoint(live_settings, monkeypatch, request):
+    run(execute("CREATE SCHEMA IF NOT EXISTS warrant AUTHORIZATION warrant_app"))
+    monkeypatch.setattr(live_settings, "DATABASE_SEARCH_PATH", "warrant,public")
+    client = request.getfixturevalue("client")
+    assert client.post("/v1/admin/migrate", headers=ADMIN).json() == {"status": "ok"}
+    tables = run(fetch("SELECT table_schema FROM information_schema.tables WHERE table_name = 'answer_receipts'",
+                       as_app=False))
+    assert [t[0] for t in tables] == ["warrant"]
+    assert client.post("/v1/admin/tenants", headers=ADMIN, json={"slug": "acme", "name": "Acme"}).status_code == 201

@@ -254,3 +254,11 @@ def test_sandbox_is_the_primary_path_and_demo_remains_an_alias(client):
     assert a["mode"] == b["mode"] == "sandbox" and a["answer"] == b["answer"]
     paths = client.get("/openapi.json").json()["paths"]
     assert "/sandbox/ask" in paths and "/demo/ask" not in paths
+
+
+def test_cron_tick_requires_the_cron_secret(client, monkeypatch):
+    monkeypatch.setattr(settings, "CRON_SECRET", "")
+    assert client.get("/v1/admin/scheduler/tick").status_code == 401
+    monkeypatch.setattr(settings, "CRON_SECRET", "cron-secret-value")
+    assert client.get("/v1/admin/scheduler/tick", headers={"Authorization": "Bearer wrong"}).status_code == 401
+    assert client.post("/v1/admin/migrate").status_code == 401

@@ -38,8 +38,12 @@ def get_engine() -> AsyncEngine:
     if _engine is None:
         if not database_configured():
             raise RuntimeError("DATABASE_URL is not configured")
+        connect_args = {}
+        if settings.DATABASE_SEARCH_PATH.strip():
+            connect_args["server_settings"] = {"search_path": settings.DATABASE_SEARCH_PATH.strip()}
         _engine = create_async_engine(
             settings.DATABASE_URL,
+            connect_args=connect_args,
             pool_size=settings.DATABASE_POOL_SIZE,
             max_overflow=settings.DATABASE_MAX_OVERFLOW,
             pool_pre_ping=True,

@@ -6,5 +6,11 @@
       "maxDuration": 30,
       "excludeFiles": "{web/**,tests/**,docs/**,sdk/**,.venv/**,**/__pycache__/**}"
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/v1/admin/scheduler/tick",
+      "schedule": "17 6 * * *"
+    }
+  ]
 }

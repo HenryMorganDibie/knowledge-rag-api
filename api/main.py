@@ -124,6 +124,7 @@ app.include_router(v1_paid.router, prefix="/v1", tags=["Anchoring and paid knowl
 app.include_router(v1_paid.public_router, prefix="/v1", tags=["Anchoring and paid knowledge"])
 app.include_router(v1_keys.router, prefix="/v1", tags=["Keys and identity"])
 app.include_router(v1_admin.router, prefix="/v1/admin", tags=["Platform admin"])
+app.include_router(v1_admin.cron_router, prefix="/v1/admin")
 app.include_router(mcp.router, prefix="/mcp", tags=["MCP (agents)"])
 app.include_router(demo.router, prefix="/sandbox", tags=["Sandbox (public sample libraries)"])
 app.include_router(demo.router, prefix="/demo", include_in_schema=False)   # pre-2.0 path

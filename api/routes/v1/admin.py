@@ -3,19 +3,22 @@ Platform administration (SERVICE_API_KEY only): onboard tenants and issue
 their first API key. Tenants then manage their own keys under /v1/keys.
 """
 
+import hmac
 import uuid
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from core.auth import ALL_SCOPES, generate_api_key, require_platform_admin
+from core.config import settings
 from core.database import get_db
 from core.models import ApiKey, Tenant
 
 router = APIRouter(dependencies=[Depends(require_platform_admin)])
+cron_router = APIRouter()
 
 
 class TenantCreate(BaseModel):
@@ -85,6 +88,25 @@ async def create_tenant_key(tenant_id: uuid.UUID, body: KeyCreate, db=Depends(ge
 @router.post("/scheduler/tick")
 async def scheduler_tick():
     """Run due connector syncs, retry webhook deliveries and anchor receipts. Call from cron."""
+    import scheduler
+    return await scheduler.tick()
+
+
+@router.post("/migrate")
+async def migrate():
+    """Create or upgrade the schema and tenant isolation policies (idempotent)."""
+    from core.database import init_db
+    await init_db()
+    return {"status": "ok"}
+
+
+@cron_router.get("/scheduler/tick", include_in_schema=False)
+async def scheduler_tick_cron(request: Request):
+    """Vercel Cron entry point: GET with Authorization: Bearer $CRON_SECRET."""
+    expected = settings.CRON_SECRET
+    supplied = request.headers.get("authorization", "")
+    if not expected or not hmac.compare_digest(supplied.encode(), f"Bearer {expected}".encode()):
+        raise HTTPException(status_code=401, detail="Invalid cron credential.")
     import scheduler
     return await scheduler.tick()
 
