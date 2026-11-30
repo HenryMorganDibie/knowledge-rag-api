@@ -2,7 +2,8 @@
 Orchestrator: grounded answer generation.
 
 Pipeline: retrieve (tenant + ACL scoped) -> compose or generate an answer
-with an inline [n] marker after every sentence -> structure citations.
+with an inline [n] marker after every sentence -> verify every claim against
+the passages it cites -> apply the verification policy -> structure citations.
 
 Generative providers (OpenAI, Anthropic) are instructed to cite every
 sentence and to reply INSUFFICIENT_EVIDENCE when the context does not answer
@@ -18,6 +19,7 @@ from core.logger import get_logger
 from orchestrator import extractive
 from providers.llm import get_llm
 from retrieval.hybrid_retriever import retrieve
+from verification.verifier import verify
 
 logger = get_logger(__name__)
 
@@ -83,16 +85,26 @@ def citation_block(index: int, chunk: dict) -> dict:
     }
 
 
-async def generate(query: str, chunks: List[dict]) -> tuple[str, str]:
-    """Returns (answer_text, model_label). Empty text means no supported answer."""
+async def generate(query: str, chunks: List[dict]) -> tuple[str, str, bool]:
+    """Returns (answer_text, model_label, generative). Empty text means no supported answer."""
     llm = get_llm()
     if not llm.generative:
         text, _ = extractive.compose(query, chunks)
-        return text, "extractive"
+        return text, "extractive", False
     raw = await llm.complete(SYSTEM_PROMPT, f"CONTEXT:\n{build_context(chunks)}\n\nQUESTION: {query}")
     if not raw or raw.strip().startswith(INSUFFICIENT):
-        return "", f"{llm.name}:{llm.model}"
-    return raw.strip(), f"{llm.name}:{llm.model}"
+        return "", f"{llm.name}:{llm.model}", True
+    return raw.strip(), f"{llm.name}:{llm.model}", True
+
+
+def _abstained(model, chunks, verification: dict) -> dict:
+    return {"answer": ABSTAIN_MESSAGE, "abstained": True, "citations": [], "chunks_used": len(chunks),
+            "model": model, "verification": verification, "context": chunks}
+
+
+def _empty_verification(mode: Optional[str], reason: str) -> dict:
+    return {"status": "abstained", "mode": (mode or settings.VERIFICATION_MODE).lower(), "verifier": reason,
+            "claims_total": 0, "claims_supported": 0, "claims": []}
 
 
 async def answer(
@@ -102,29 +114,33 @@ async def answer(
     top_k: int = None,
     *,
     tenant_id: uuid.UUID,
+    verification_mode: Optional[str] = None,
 ) -> dict:
-    """Retrieve, answer, and structure citations for one tenant."""
+    """Retrieve, answer, verify and structure citations for one tenant."""
     top_k = top_k or settings.RETRIEVAL_FINAL_TOP_K
     retrieval_result = await retrieve(db=db, query=query, acl_groups=acl_groups, top_k=top_k,
                                       diagnostics=False, tenant_id=tenant_id)
     chunks = retrieval_result["chunks"]
-
     if not chunks:
-        return {"answer": ABSTAIN_MESSAGE, "abstained": True, "citations": [], "chunks_used": 0,
-                "model": None, "context": []}
+        return _abstained(None, chunks, _empty_verification(verification_mode, "no passages retrieved"))
 
-    answer_text, model = await generate(query, chunks)
+    answer_text, model, generative = await generate(query, chunks)
     if not answer_text:
-        return {"answer": ABSTAIN_MESSAGE, "abstained": True, "citations": [], "chunks_used": len(chunks),
-                "model": model, "context": chunks}
+        return _abstained(model, chunks, _empty_verification(verification_mode, "model reported insufficient evidence"))
 
-    indices = cited_indices(answer_text, len(chunks))
-    citations = [citation_block(i, chunks[i - 1]) for i in indices]
+    checked = await verify(answer_text, chunks, mode=verification_mode, generative=generative)
+    verification = checked.summary()
+    if checked.status == "abstained":
+        return _abstained(model, chunks, verification)
+
+    final = checked.answer
+    indices = cited_indices(final, len(chunks))
     return {
-        "answer": answer_text,
+        "answer": final,
         "abstained": False,
-        "citations": citations,
+        "citations": [citation_block(i, chunks[i - 1]) for i in indices],
         "chunks_used": len(chunks),
         "model": model,
+        "verification": verification,
         "context": chunks,
     }

@@ -78,6 +78,19 @@ class Settings(BaseSettings):
     CHUNK_SIZE: int = 512
     CHUNK_OVERLAP: int = 64
 
+    # Claim verification. VERIFIER: auto (llm for generative providers, lexical
+    # for extractive) | lexical | llm. VERIFICATION_MODE: strict (drop
+    # unsupported claims, abstain if none survive) | annotate (label only).
+    VERIFIER: str = "auto"
+    VERIFICATION_MODE: str = "strict"
+    VERIFIER_LEXICAL_THRESHOLD: float = 0.6
+
+    # Answer receipts. RECEIPT_SIGNING_KEY: base64 32-byte Ed25519 seed; empty =
+    # derived from SECRET_KEY. RECEIPT_PREVIOUS_PUBLIC_KEYS: comma-separated
+    # base64 public keys still accepted for verification after a rotation.
+    RECEIPT_SIGNING_KEY: str = ""
+    RECEIPT_PREVIOUS_PUBLIC_KEYS: str = ""
+
     # Object storage for raw documents and chunk artifacts.
     # auto = S3/MinIO when S3_ENDPOINT_URL or AWS credentials are set, otherwise off.
     STORAGE_BACKEND: str = "auto"

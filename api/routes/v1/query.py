@@ -2,10 +2,11 @@
 
 from fastapi import APIRouter, Depends
 
-from api.routes.v1.schemas import QueryRequest, RetrieveRequest
+from api.routes.v1.schemas import AskRequest, RetrieveRequest
 from core.auth import Context, context
 from core.security import rate_limit
 from orchestrator.answer_engine import answer
+from receipts.service import issue_receipt
 from retrieval.hybrid_retriever import retrieve
 
 router = APIRouter()
@@ -21,9 +22,12 @@ async def run_retrieve(body: RetrieveRequest, ctx: Context) -> dict:
     return result
 
 
-async def run_ask(body: QueryRequest, ctx: Context) -> dict:
+async def run_ask(body: AskRequest, ctx: Context) -> dict:
+    """Answer, verify and issue a signed receipt (abstentions get receipts too)."""
     groups = ctx.principal.resolve_groups(body.acl_groups)
-    result = await answer(ctx.db, body.query, acl_groups=groups, top_k=body.top_k, tenant_id=ctx.tenant_id)
+    result = await answer(ctx.db, body.query, acl_groups=groups, top_k=body.top_k, tenant_id=ctx.tenant_id,
+                          verification_mode=getattr(body, "verification", None))
+    result["receipt"] = await issue_receipt(ctx.db, ctx.principal, body.query, result, groups)
     result.pop("context", None)
     return result
 
@@ -35,6 +39,10 @@ async def retrieve_endpoint(body: RetrieveRequest, ctx: Context = Depends(contex
 
 
 @router.post("/ask", dependencies=[_query_limit])
-async def ask_endpoint(body: QueryRequest, ctx: Context = Depends(context("query"))):
-    """Grounded answer with an inline citation after every sentence."""
+async def ask_endpoint(body: AskRequest, ctx: Context = Depends(context("query"))):
+    """
+    Grounded answer with an inline citation after every sentence. Every claim is
+    verified against the passage it cites; the response carries the verdicts and
+    a signed receipt that pins the exact document revisions relied on.
+    """
     return await run_ask(body, ctx)

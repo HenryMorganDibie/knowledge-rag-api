@@ -1,7 +1,7 @@
 """Shared request models and validators for the v1 API."""
 
 import re
-from typing import List, Optional
+from typing import List, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -43,6 +43,11 @@ class QueryRequest(BaseModel):
     @classmethod
     def _groups(cls, v):
         return validate_groups(v)
+
+
+class AskRequest(QueryRequest):
+    verification: Optional[Literal["strict", "annotate"]] = Field(
+        default=None, description="strict: unsupported claims are removed (default). annotate: kept and labelled.")
 
 
 class RetrieveRequest(QueryRequest):

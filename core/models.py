@@ -191,7 +191,69 @@ class IngestionJob(Base):
     completed_at = Column(DateTime)
 
 
+# --------------------------------------------------------------------------- receipts
+
+class AnswerReceipt(Base):
+    """
+    Signed, immutable record of one answer: what was asked (hash), what was
+    answered (hash), which passages of which document revisions it relied on,
+    who asked (pseudonymous) and with which access groups. Abstentions get
+    receipts too: proof that the system declined.
+    """
+    __tablename__ = "answer_receipts"
+
+    id = Column(String(40), primary_key=True)                # rcpt_...
+    tenant_id = _tenant_fk()
+    issued_at = Column(DateTime, nullable=False, default=utcnow, index=True)
+    verification_status = Column(String(16), nullable=False)  # verified | partial | abstained
+    validity = Column(String(16), nullable=False, default="current", index=True)   # current | stale
+    query_sha256 = Column(String(64), nullable=False, index=True)
+    answer_sha256 = Column(String(64), nullable=False)
+    query_text = Column(Text)        # only when the tenant retains content
+    answer_text = Column(Text)
+    model = Column(String(128))
+    verifier = Column(String(64))
+    principal_kind = Column(String(32))
+    subject_ref = Column(String(64), index=True)
+    acl_groups = Column(JSON, default=list)
+    claims = Column(JSON, default=list)       # per-claim verdicts (no text unless retained)
+    payload = Column(JSON, nullable=False)    # exactly the signed document
+    signature = Column(Text, nullable=False)  # base64 Ed25519 over canonical JSON of payload
+    key_id = Column(String(32), nullable=False)
+    leaf_hash = Column(String(64), nullable=False)   # sha256(canonical payload), Merkle leaf for anchoring
+    anchor_id = Column(UUID(as_uuid=True), nullable=True, index=True)
+    stale_at = Column(DateTime)
+    stale_reason = Column(Text)
+
+
+class ReceiptCitation(Base):
+    """
+    One passage a receipt relied on, with a snapshot of its text at answer time.
+    Indexed by source so a new revision finds every receipt it may invalidate.
+    """
+    __tablename__ = "receipt_citations"
+    __table_args__ = (Index("ix_receipt_citations_tenant_source", "tenant_id", "source_id"),)
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id = _tenant_fk()
+    receipt_id = Column(String(40), ForeignKey("answer_receipts.id", ondelete="CASCADE"), nullable=False, index=True)
+    citation_index = Column(Integer, nullable=False)
+    source_id = Column(UUID(as_uuid=True), nullable=False)
+    external_id = Column(String(512))
+    revision_id = Column(UUID(as_uuid=True), nullable=False)
+    revision_number = Column(Integer)
+    chunk_id = Column(String(64))
+    content_hash = Column(String(64), nullable=False)
+    document_title = Column(Text)
+    section_path = Column(Text)
+    page = Column(Integer)
+    content = Column(Text, nullable=False)       # snapshot: what the passage said when cited
+    stale_at = Column(DateTime)
+    drift_event_id = Column(UUID(as_uuid=True), nullable=True)
+
+
 # Tables protected by row-level security (see core/database.py).
 TENANT_TABLES = [
     "document_sources", "document_revisions", "document_chunks", "feedback_logs", "ingestion_jobs",
+    "answer_receipts", "receipt_citations",
 ]
