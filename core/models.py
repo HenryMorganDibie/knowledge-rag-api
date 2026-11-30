@@ -222,6 +222,7 @@ class AnswerReceipt(Base):
     key_id = Column(String(32), nullable=False)
     leaf_hash = Column(String(64), nullable=False)   # sha256(canonical payload), Merkle leaf for anchoring
     anchor_id = Column(UUID(as_uuid=True), nullable=True, index=True)
+    anchor_index = Column(Integer)
     stale_at = Column(DateTime)
     stale_reason = Column(Text)
 
@@ -338,9 +339,60 @@ class ConnectorConfig(Base):
     last_error = Column(Text)
 
 
+# --------------------------------------------------------------------------- anchoring and payments
+
+class ReceiptAnchor(Base):
+    """A Merkle root over a batch of receipt leaf hashes. Public: it reveals only hashes."""
+    __tablename__ = "receipt_anchors"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    created_at = Column(DateTime, nullable=False, default=utcnow, index=True)
+    merkle_root = Column(String(64), nullable=False, unique=True)
+    leaf_count = Column(Integer, nullable=False)
+    first_issued_at = Column(DateTime)
+    last_issued_at = Column(DateTime)
+    network = Column(String(32), nullable=False)                 # solana | solana-devnet | none
+    status = Column(String(16), nullable=False, default="recorded")   # recorded | submitted | confirmed | failed
+    memo = Column(Text)
+    tx_signature = Column(String(100))
+    error = Column(Text)
+
+
+class PaidListing(Base):
+    """A tenant's knowledge offered to outside agents, paid per answer over x402. Public catalogue."""
+    __tablename__ = "paid_listings"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id = Column(UUID(as_uuid=True), ForeignKey("tenants.id"), nullable=False, index=True)
+    slug = Column(String(64), nullable=False, unique=True)
+    title = Column(String(200), nullable=False)
+    description = Column(Text, nullable=False, default="")
+    price_atomic = Column(BigInteger, nullable=False)       # USDC has 6 decimals: 10000 = $0.01
+    asset = Column(String(64), nullable=False)
+    network = Column(String(32), nullable=False)
+    pay_to = Column(String(64), nullable=False)
+    acl_groups = Column(JSON, nullable=False, default=list)  # what a paying agent may see (default: public only)
+    is_active = Column(Boolean, nullable=False, default=True)
+    created_at = Column(DateTime, default=utcnow)
+
+
+class PaymentRecord(Base):
+    __tablename__ = "payment_records"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id = _tenant_fk()
+    listing_id = Column(UUID(as_uuid=True), nullable=False, index=True)
+    payer = Column(String(64))
+    amount_atomic = Column(BigInteger, nullable=False)
+    network = Column(String(32), nullable=False)
+    tx_signature = Column(String(100))
+    receipt_id = Column(String(40))
+    created_at = Column(DateTime, default=utcnow, index=True)
+
+
 # Tables protected by row-level security (see core/database.py).
 TENANT_TABLES = [
     "document_sources", "document_revisions", "document_chunks", "feedback_logs", "ingestion_jobs",
     "answer_receipts", "receipt_citations", "drift_events", "webhook_endpoints", "webhook_deliveries",
-    "connector_configs",
+    "connector_configs", "payment_records",
 ]

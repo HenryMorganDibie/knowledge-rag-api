@@ -107,6 +107,24 @@ class Settings(BaseSettings):
     SCHEDULER_INTERVAL_SECONDS: int = 300
     SCHEDULER_MAX_SYNCS_PER_TICK: int = 5
 
+    # Receipt anchoring: receipts are batched into a Merkle tree and the root is
+    # written to Solana in a memo transaction, giving every receipt an
+    # independent, tamper-evident timestamp. Without a keypair, roots are still
+    # computed and published at /v1/anchors but not written on-chain.
+    ANCHORING_ENABLED: bool = False
+    SOLANA_RPC_URL: str = "https://api.devnet.solana.com"
+    SOLANA_NETWORK: str = "solana-devnet"         # solana | solana-devnet | solana-testnet
+    SOLANA_ANCHOR_KEYPAIR: str = ""               # solana-keygen JSON array or base58 secret
+    ANCHOR_BATCH_MAX: int = 10_000
+    ANCHOR_MIN_AGE_SECONDS: int = 0
+
+    # x402 paid knowledge endpoints (agents pay per answer in USDC). Payment
+    # verification and settlement are delegated to an x402 facilitator.
+    X402_FACILITATOR_URL: str = ""
+    X402_NETWORK: str = "solana-devnet"
+    X402_FEE_PAYER: str = ""                      # facilitator's fee payer address (SVM exact scheme)
+    X402_MAX_TIMEOUT_SECONDS: int = 60
+
     # Object storage for raw documents and chunk artifacts.
     # auto = S3/MinIO when S3_ENDPOINT_URL or AWS credentials are set, otherwise off.
     STORAGE_BACKEND: str = "auto"

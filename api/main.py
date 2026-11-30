@@ -16,7 +16,7 @@ from api.middleware import HardeningMiddleware
 from api.routes import retrieval, orchestrator, feedback, debug, ingest, health, demo, mcp
 from api.routes.v1 import admin as v1_admin, documents as v1_documents, keys as v1_keys, query as v1_query
 from api.routes.v1 import drift as v1_drift, receipts as v1_receipts, webhooks as v1_webhooks
-from api.routes.v1 import connectors as v1_connectors
+from api.routes.v1 import connectors as v1_connectors, paid as v1_paid
 import drift.service  # noqa: F401  (registers the drift publish hook)
 from core.config import settings
 from core.database import database_configured, init_db
@@ -95,8 +95,8 @@ app.add_middleware(
     allow_origins=settings.allowed_origins,
     allow_credentials=False,  # API keys travel in headers, never cookies
     allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
-    allow_headers=["Content-Type", "Authorization", API_KEY_HEADER, "Mcp-Protocol-Version"],
-    expose_headers=["X-Request-ID", "Retry-After"],
+    allow_headers=["Content-Type", "Authorization", API_KEY_HEADER, "Mcp-Protocol-Version", "X-PAYMENT"],
+    expose_headers=["X-Request-ID", "Retry-After", "X-PAYMENT-RESPONSE"],
     max_age=600,
 )
 app.add_middleware(HardeningMiddleware)
@@ -119,6 +119,8 @@ app.include_router(v1_documents.router, prefix="/v1", tags=["Documents"])
 app.include_router(v1_drift.router, prefix="/v1", tags=["Drift and analysis"])
 app.include_router(v1_webhooks.router, prefix="/v1", tags=["Webhooks"])
 app.include_router(v1_connectors.router, prefix="/v1", tags=["Connectors"])
+app.include_router(v1_paid.router, prefix="/v1", tags=["Anchoring and paid knowledge"])
+app.include_router(v1_paid.public_router, prefix="/v1", tags=["Anchoring and paid knowledge"])
 app.include_router(v1_keys.router, prefix="/v1", tags=["Keys and identity"])
 app.include_router(v1_admin.router, prefix="/v1/admin", tags=["Platform admin"])
 app.include_router(mcp.router, prefix="/mcp", tags=["MCP (agents)"])

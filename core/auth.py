@@ -56,7 +56,7 @@ USER_TOKEN_SCOPES: FrozenSet[str] = frozenset({"query"})
 @dataclass(frozen=True)
 class Principal:
     tenant_id: uuid.UUID
-    kind: str                                   # platform_admin | api_key | user_token | anonymous
+    kind: str                                   # platform_admin | api_key | user_token | paid | anonymous
     scopes: FrozenSet[str]
     subject: Optional[str] = None               # end-user id for user tokens
     token_groups: Tuple[str, ...] = field(default_factory=tuple)
@@ -76,7 +76,7 @@ class Principal:
         - server keys: what the trusted backend asserts;
         - anonymous: none (public content only).
         """
-        if self.kind == "user_token":
+        if self.kind in ("user_token", "paid"):
             return list(self.token_groups)
         if self.kind in ("api_key", "platform_admin"):
             return list(requested or [])

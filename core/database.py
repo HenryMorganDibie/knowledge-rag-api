@@ -161,6 +161,7 @@ async def _upgrade_schema(conn) -> None:
         "ALTER TABLE document_sources ADD COLUMN IF NOT EXISTS connector_id uuid",
         "ALTER TABLE ingestion_jobs ADD COLUMN IF NOT EXISTS connector_id uuid",
         "ALTER TABLE feedback_logs ADD COLUMN IF NOT EXISTS receipt_id varchar(40)",
+        "ALTER TABLE answer_receipts ADD COLUMN IF NOT EXISTS anchor_index integer",
         "ALTER TABLE document_sources ALTER COLUMN source_type TYPE varchar(64) USING source_type::text",
         "ALTER TABLE ingestion_jobs ALTER COLUMN source_type TYPE varchar(64) USING source_type::text",
         "ALTER TABLE document_sources DROP CONSTRAINT IF EXISTS document_sources_external_id_key",
