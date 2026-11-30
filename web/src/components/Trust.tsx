@@ -25,7 +25,7 @@ export function ReceiptPanel({ verification, receipt }: { verification: Verifica
 
   async function run(scenario: "current" | "upstream_edit") {
     setBusy(scenario);
-    setCheck(await call<ReceiptCheck>("POST", "/demo/receipts/verify", { receipt, scenario }));
+    setCheck(await call<ReceiptCheck>("POST", "/sandbox/receipts/verify", { receipt, scenario }));
     setBusy(null);
   }
 
@@ -114,14 +114,14 @@ export function Intelligence() {
   async function scan(id: CollectionId) {
     setCollection(id);
     setLoading(true);
-    setEx(await call<ContradictionsResponse>("GET", `/demo/contradictions?collection_id=${id}`));
+    setEx(await call<ContradictionsResponse>("GET", `/sandbox/contradictions?collection_id=${id}`));
     setLoading(false);
   }
 
   return (
     <>
       <div className="page-head">
-        <h1>Knowledge intelligence</h1>
+        <h1>Contradiction scan</h1>
         <p>
           Compliance libraries contradict themselves: a bulletin changes a retention period and the schedule it supersedes is
           never reissued. Warrant finds statements in different documents that disagree, and tracks which past answers each
@@ -168,7 +168,7 @@ export function Intelligence() {
         <p style={{ maxWidth: "80ch" }}>
           Every answer's receipt records the content hash of each passage it cited. When a document is revised, Warrant compares
           passage hashes inside the publish transaction: only answers whose cited passage changed are marked stale, a drift
-          event lists them, and a signed <code>drift.detected</code> webhook goes out. Try it in the playground: ask
+          event lists them, and a signed <code>drift.detected</code> webhook goes out. Try it in the sandbox: ask
           “How quickly do we acknowledge a complaint?”, open the <em>Verification &amp; receipt</em> tab, and simulate the pending policy change.
         </p>
       </section>

@@ -19,7 +19,7 @@ def test_demo_ask_flow_and_open_citation(client):
     r = client.post("/demo/ask", json={"collection_id": DEV, "query": "How do I verify a webhook signature?"})
     assert r.status_code == 200
     body = r.json()
-    assert body["mode"] == "demo" and body["grounded"]
+    assert body["mode"] == "sandbox" and body["grounded"]
     cite = body["citations"][0]
     doc = client.get(f"/demo/documents/{cite['document_id']}")
     assert doc.status_code == 200
@@ -221,7 +221,7 @@ def test_demo_answers_are_verified_and_receipted_and_drift_is_simulated(client):
                                           "query": "How quickly do we acknowledge a complaint?"}).json()
     assert body["verification"]["status"] == "verified" and "2 business days" in body["answer"]
     receipt = body["receipt"]
-    assert receipt["payload"]["environment"] == "demo" and receipt["payload"]["tenant_id"] == "demo"
+    assert receipt["payload"]["environment"] == "sandbox" and receipt["payload"]["tenant_id"] == "sandbox"
     now = client.post("/demo/receipts/verify", json={"receipt": receipt}).json()
     assert now["signature_valid"] and now["current"] is True
     after = client.post("/demo/receipts/verify", json={"receipt": receipt, "scenario": "upstream_edit"}).json()
@@ -245,3 +245,12 @@ def test_demo_contradictions_find_the_retention_conflict(client):
     assert all(f["kind"] == "numeric" and set(f["values"]) == {"5", "7"} for f in found)
     assert client.get("/demo/contradictions?collection_id=lumen-developer-docs").json()["contradictions"] == []
     assert client.get("/demo/contradictions?collection_id=../x").status_code == 422
+
+
+def test_sandbox_is_the_primary_path_and_demo_remains_an_alias(client):
+    q = {"collection_id": "kestrel-compliance", "query": "When must a suspicious activity report be filed?"}
+    a = client.post("/sandbox/ask", json=q).json()
+    b = client.post("/demo/ask", json=q).json()
+    assert a["mode"] == b["mode"] == "sandbox" and a["answer"] == b["answer"]
+    paths = client.get("/openapi.json").json()["paths"]
+    assert "/sandbox/ask" in paths and "/demo/ask" not in paths

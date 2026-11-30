@@ -1,7 +1,9 @@
 """
-Demo-mode API — public, credential-free access to a bundled fictional
-knowledge base. Every response carries `"mode": "demo"`; these endpoints
-never call external services and never fall back from a live request.
+Sandbox API: public, credential-free access to bundled fictional knowledge
+libraries, so anyone can try Warrant before creating a workspace. Served at
+/sandbox (and /demo for older clients). Every response carries
+`"mode": "sandbox"`; these endpoints never call external services and never
+fall back from a workspace request.
 """
 
 from typing import List, Literal, Optional
@@ -21,7 +23,7 @@ RetrievalMode = Literal["hybrid", "vector", "keyword"]
 
 def _require_demo_enabled() -> None:
     if not settings.DEMO_MODE_ENABLED:
-        raise HTTPException(status_code=404, detail="Demo mode is disabled on this deployment.")
+        raise HTTPException(status_code=404, detail="The sandbox is disabled on this deployment.")
 
 
 class DemoQueryRequest(BaseModel):
@@ -71,7 +73,7 @@ class DemoCollection(BaseModel):
 
 
 class DemoCollectionsResponse(BaseModel):
-    mode: Literal["demo"] = "demo"
+    mode: Literal["sandbox"] = "sandbox"
     notice: str
     indexed_at: str
     collections: List[DemoCollection]
@@ -88,7 +90,7 @@ class DemoChunkView(BaseModel):
 
 
 class DemoDocumentResponse(BaseModel):
-    mode: Literal["demo"] = "demo"
+    mode: Literal["sandbox"] = "sandbox"
     id: str
     collection_id: str
     title: str
@@ -130,7 +132,7 @@ class DemoRetrievedChunk(BaseModel):
 
 
 class DemoRetrievalResponse(BaseModel):
-    mode: Literal["demo"]
+    mode: Literal["sandbox"]
     retrieval_mode: RetrievalMode
     collection_id: str
     query: str
@@ -140,7 +142,7 @@ class DemoRetrievalResponse(BaseModel):
 
 
 class DemoAnswerResponse(BaseModel):
-    mode: Literal["demo"]
+    mode: Literal["sandbox"]
     answer: str
     grounded: bool = Field(description="False when no retrieved passage supports an answer.")
     citations: List[DemoCitation]
@@ -217,11 +219,11 @@ async def demo_ask(request: DemoQueryRequest):
 @router.post("/receipts/verify", dependencies=[Depends(_require_demo_enabled),
                                                 Depends(rate_limit("query", "RATE_LIMIT_QUERY_PER_MINUTE"))])
 async def demo_verify_receipt(request: DemoReceiptCheck):
-    """Verify a demo receipt's signature and whether its cited passages are current, or would survive a revision."""
+    """Verify a sandbox receipt's signature and whether its cited passages are current, or would survive a revision."""
     r = request.receipt
     if not isinstance(r.get("payload"), dict) or not isinstance(r.get("signature"), str):
         raise HTTPException(status_code=422, detail="receipt must include payload and signature")
-    return {"mode": "demo", **engine.check_demo_receipt(r["payload"], r["signature"], r.get("key_id"), request.scenario)}
+    return {"mode": "sandbox", **engine.check_demo_receipt(r["payload"], r["signature"], r.get("key_id"), request.scenario)}
 
 
 @router.get("/contradictions", dependencies=[Depends(_require_demo_enabled),

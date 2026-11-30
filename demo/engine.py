@@ -1,6 +1,7 @@
 """
-Demo-mode engine: a self-contained, deterministic knowledge base built from
-the bundled fictional corpus in demo/corpus.
+Sandbox engine: a self-contained, deterministic knowledge base built from
+the bundled fictional corpus in demo/corpus, served publicly under /sandbox
+so prospects can try Warrant without an account.
 
 What is production code and what is a stand-in is reported in every
 response (see IMPLEMENTATION):
@@ -291,7 +292,7 @@ def retrieve(collection_id: str, query: str, top_k: int = 5, mode: str = "hybrid
         })
 
     return {
-        "mode": "demo",
+        "mode": "sandbox",
         "retrieval_mode": mode,
         "collection_id": collection_id,
         "query": query,
@@ -384,7 +385,7 @@ def answer(collection_id: str, query: str, top_k: int = 5, mode: str = "hybrid")
                         "claims_supported": 0, "claims": []}
     receipt = sign_demo_receipt(collection_id, query, answer_text if grounded else "", verification, citations)
     return {
-        "mode": "demo",
+        "mode": "sandbox",
         "answer": answer_text,
         "grounded": grounded,
         "citations": citations,
@@ -404,14 +405,14 @@ def _chunk_by_id(collection_id: str) -> Dict[str, DemoChunk]:
 
 
 def sign_demo_receipt(collection_id: str, query: str, answer_text: str, verification: dict, citations: List[dict]) -> dict:
-    """A real Ed25519-signed receipt in the production format, marked as demo and never stored."""
+    """A real Ed25519-signed receipt in the production format, marked as sandbox and never stored."""
     store = get_demo_store()
     coll = store.collections[collection_id]
     chunks = _chunk_by_id(collection_id)
     issued = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
     payload = {
-        "v": PAYLOAD_VERSION, "environment": "demo", "receipt_id": "rcpt_demo_" + uuid.uuid4().hex[:20],
-        "tenant_id": "demo", "collection_id": collection_id, "issued_at": issued,
+        "v": PAYLOAD_VERSION, "environment": "sandbox", "receipt_id": "rcpt_sandbox_" + uuid.uuid4().hex[:20],
+        "tenant_id": "sandbox", "collection_id": collection_id, "issued_at": issued,
         "query_sha256": sha256_hex(normalise(query)), "answer_sha256": sha256_hex(normalise(answer_text)),
         "verification": {k: verification[k] for k in ("status", "mode", "verifier", "claims_total", "claims_supported")},
         "model": "extractive-demo",
@@ -441,7 +442,7 @@ def check_demo_receipt(payload: dict, signature: str, key_id: Optional[str], sce
     """
     valid, kid = verify_signature(payload, signature, key_id)
     result = {"signature_valid": valid, "key_id": kid, "scenario": scenario, "current": None, "citations": []}
-    if not valid or payload.get("tenant_id") != "demo":
+    if not valid or payload.get("tenant_id") != "sandbox":
         return result
     store = get_demo_store()
     coll = store.collections.get(payload.get("collection_id", ""))
@@ -479,7 +480,7 @@ def contradictions(collection_id: str) -> dict:
                "section_path": c.section_path, "heading": c.heading,
                "document_title": coll.documents[c.document_id].title}
               for c in _visible_chunks(coll)]
-    return {"mode": "demo", "collection_id": collection_id, "passages_examined": len(chunks),
+    return {"mode": "sandbox", "collection_id": collection_id, "passages_examined": len(chunks),
             "contradictions": find_contradictions(chunks)}
 
 
@@ -518,7 +519,7 @@ def run_sync(collection_id: str, scenario: str) -> dict:
 
     base = {
         "job_id": job_id,
-        "mode": "demo",
+        "mode": "sandbox",
         "collection_id": collection_id,
         "source_type": coll.source_type,
         "scenario": scenario,

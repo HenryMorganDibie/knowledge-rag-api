@@ -167,3 +167,15 @@ def test_platform_key_acts_on_default_tenant(live):
     put_doc(live, ADMIN, "legacy-doc", "Legacy Runbook", "# Runbook\n\nRestart the ingestion worker nightly.")
     r = live.post("/ask/", headers=ADMIN, json={"query": "When is the ingestion worker restarted?"})
     assert r.status_code == 200 and not r.json()["abstained"]
+
+
+def test_me_describes_the_workspace_and_credential(live):
+    tid, key = create_tenant(live, "kestrel")
+    me = live.get("/v1/me", headers=key).json()
+    assert me["workspace"] == {"id": tid, "slug": "kestrel", "name": "Kestrel", "plan": "developer",
+                               "retain_content": False}
+    assert me["credential"]["kind"] == "api_key" and "ingest" in me["credential"]["scopes"]
+    token = live.post("/v1/auth/user-tokens", headers=key, json={"subject": "u", "groups": ["ops"]}).json()["token"]
+    user = live.get("/v1/me", headers={"Authorization": f"Bearer {token}"}).json()["credential"]
+    assert user == {"kind": "user_token", "scopes": ["query"], "key_id": None, "groups": ["ops"]}
+    assert live.get("/v1/me").status_code == 401

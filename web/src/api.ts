@@ -1,5 +1,5 @@
-// Typed client for the Warrant API demo endpoints. Types mirror the backend Pydantic models
-// in api/routes/demo.py and the dict shapes returned by core/integrations.py.
+// Typed client for the Warrant API: the public sandbox (/sandbox/*) and, with a workspace key,
+// the console endpoints (/v1/*). Types mirror the backend models.
 
 const configured = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim();
 export const API_BASE: string = (configured || (import.meta.env.DEV ? "http://localhost:8000" : "")).replace(/\/$/, "");
@@ -53,7 +53,7 @@ export interface DemoCollection {
 }
 
 export interface CollectionsResponse {
-  mode: "demo";
+  mode: "sandbox";
   notice: string;
   indexed_at: string;
   collections: DemoCollection[];
@@ -94,7 +94,7 @@ export interface RetrievalDiagnostics {
 }
 
 export interface RetrievalResponse {
-  mode: "demo";
+  mode: "sandbox";
   retrieval_mode: RetrievalMode;
   collection_id: CollectionId;
   query: string;
@@ -115,7 +115,7 @@ export interface Citation {
 }
 
 export interface AnswerResponse {
-  mode: "demo";
+  mode: "sandbox";
   answer: string;
   grounded: boolean;
   citations: Citation[];
@@ -154,7 +154,7 @@ export interface Receipt {
 }
 
 export interface ReceiptCheck {
-  mode: "demo";
+  mode: "sandbox";
   signature_valid: boolean;
   key_id: string | null;
   scenario: "current" | "upstream_edit";
@@ -175,7 +175,7 @@ export interface Contradiction {
 }
 
 export interface ContradictionsResponse {
-  mode: "demo";
+  mode: "sandbox";
   collection_id: CollectionId;
   passages_examined: number;
   contradictions: Contradiction[];
@@ -192,7 +192,7 @@ export interface DocumentChunk {
 }
 
 export interface DocumentResponse {
-  mode: "demo";
+  mode: "sandbox";
   id: string;
   collection_id: CollectionId;
   title: string;
@@ -221,7 +221,7 @@ export interface SyncDocument {
 
 export interface SyncJob {
   job_id: string;
-  mode: "demo";
+  mode: "sandbox";
   collection_id: CollectionId;
   source_type: string;
   scenario: SyncScenario;
@@ -276,8 +276,10 @@ export interface OpenAPISchema {
 }
 
 /** Everything the request inspector shows about one HTTP exchange. */
+export type Method = "GET" | "POST" | "DELETE";
+
 export interface Exchange<T> {
-  method: "GET" | "POST";
+  method: Method;
   path: string;
   url: string;
   requestBody?: unknown;
@@ -303,7 +305,15 @@ function describeError(status: number, body: unknown): string {
   return `Request failed with HTTP ${status}.`;
 }
 
-export async function call<T>(method: "GET" | "POST", path: string, body?: unknown, signal?: AbortSignal): Promise<Exchange<T>> {
+export interface CallOptions {
+  /** Workspace credential (API key or user token), sent as a bearer token. */
+  auth?: string | null;
+  /** Multipart body (file uploads); takes the place of a JSON body. */
+  form?: FormData;
+}
+
+export async function call<T>(method: Method, path: string, body?: unknown, signal?: AbortSignal,
+                              opts: CallOptions = {}): Promise<Exchange<T>> {
   const url = `${API_BASE}${path}`;
   const started = performance.now();
   const base = { method, path, url, requestBody: body };
@@ -312,10 +322,13 @@ export async function call<T>(method: "GET" | "POST", path: string, body?: unkno
       error: "This build has no API URL configured (VITE_API_BASE_URL)." };
   }
   try {
+    const headers: Record<string, string> = {};
+    if (body !== undefined && !opts.form) headers["Content-Type"] = "application/json";
+    if (opts.auth) headers["Authorization"] = `Bearer ${opts.auth}`;
     const res = await fetch(url, {
       method,
-      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers,
+      body: opts.form ?? (body === undefined ? undefined : JSON.stringify(body)),
       signal,
     });
     const latencyMs = Math.round(performance.now() - started);
@@ -344,8 +357,9 @@ export async function call<T>(method: "GET" | "POST", path: string, body?: unkno
   }
 }
 
-export function curlFor(method: string, path: string, body?: unknown): string {
+export function curlFor(method: string, path: string, body?: unknown, auth?: boolean): string {
   const parts = [`curl -X ${method} '${API_BASE || "https://YOUR-API-HOST"}${path}'`];
+  if (auth) parts.push(`-H "Authorization: Bearer $WARRANT_KEY"`);
   if (body !== undefined) {
     parts.push(`-H 'Content-Type: application/json'`);
     parts.push(`-d '${JSON.stringify(body).replace(/'/g, "'\\''")}'`);

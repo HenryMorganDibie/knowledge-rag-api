@@ -5,7 +5,7 @@ const STATE_LABEL: Record<IntegrationState | "checking", string> = {
   connected: "Connected",
   disconnected: "Disconnected",
   unavailable: "Not configured",
-  demo: "Demo data",
+  demo: "Sample data",
   checking: "Checking",
 };
 

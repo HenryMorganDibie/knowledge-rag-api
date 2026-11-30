@@ -36,6 +36,7 @@ const FLOW = [
 ];
 
 const MATRIX: { feature: string; live: string; demo: string }[] = [
+  { feature: "Who it is for", live: "Your organisation, signed in with a workspace key", demo: "Anyone, no account" },
   { feature: "Knowledge sources", live: "Document360 and SharePoint via their APIs", demo: "Bundled fictional HTML files shaped like both sources" },
   { feature: "Chunking and fingerprints", live: "Production chunker + SHA-256", demo: "Same production code" },
   { feature: "Vector search", live: "OpenAI embeddings + pgvector HNSW", demo: "Deterministic hashed n-gram embedding (stand-in)" },
@@ -62,8 +63,8 @@ export function Overview({ status, go }: { status: Exchange<IntegrationStatus> |
           cited policy changes</strong>. Multi-tenant, permission-aware, and available to AI agents over MCP.
         </p>
         <div className="row">
-          <button type="button" className="btn btn-primary" onClick={() => go("playground")}>Ask the compliance library</button>
-          <button type="button" className="btn" onClick={() => go("intelligence")}>Contradictions and drift</button>
+          <button type="button" className="btn btn-primary" onClick={() => go("ask")}>Open your workspace</button>
+          <button type="button" className="btn" onClick={() => go("playground")}>Try the sandbox</button>
           <button type="button" className="btn" onClick={() => go("integrations")}>How the integrations work</button>
           <button type="button" className="btn" onClick={() => go("reference")}>API reference</button>
         </div>
@@ -86,7 +87,7 @@ export function Overview({ status, go }: { status: Exchange<IntegrationStatus> |
 
       <section className="section" aria-labelledby="status-h">
         <div className="card-title">
-          <h2 id="status-h">Integration status on this deployment</h2>
+          <h2 id="status-h">Platform status</h2>
           {data && (
             <span className="muted small">
               Checked {new Date(data.checked_at).toLocaleTimeString()}{data.cached ? ` (cached ${Math.round(data.cache_age_seconds)}s)` : ""}
@@ -118,16 +119,16 @@ export function Overview({ status, go }: { status: Exchange<IntegrationStatus> |
 
       <section className="section card" aria-labelledby="matrix-h">
         <div className="card-title">
-          <h2 id="matrix-h">What is live and what is simulated</h2>
+          <h2 id="matrix-h">Workspace and sandbox</h2>
           {data && (
             <span className={`tag ${data.live_query_ready ? "live" : "demo"}`}>
-              {data.live_query_ready ? "Live retrieval stack connected" : "Live retrieval stack not connected: demo mode"}
+              {data.live_query_ready ? "Workspaces available on this deployment" : "This deployment serves the sandbox only"}
             </span>
           )}
         </div>
         <div className="table-wrap">
           <table className="data">
-            <thead><tr><th>Capability</th><th>Live mode (<code>/retrieve</code>, <code>/ask</code>, <code>/ingest</code>)</th><th>Demo mode (<code>/demo/*</code>)</th></tr></thead>
+            <thead><tr><th>Capability</th><th>Workspace (<code>/v1/*</code>, console)</th><th>Sandbox (<code>/sandbox/*</code>)</th></tr></thead>
             <tbody>
               {MATRIX.map((m) => (
                 <tr key={m.feature}><td><strong>{m.feature}</strong></td><td>{m.live}</td><td>{m.demo}</td></tr>
@@ -136,7 +137,7 @@ export function Overview({ status, go }: { status: Exchange<IntegrationStatus> |
           </table>
         </div>
         <p className="muted small" style={{ marginTop: 10 }}>
-          Demo responses are always labelled <code>"mode": "demo"</code>. A failed live request returns an error; it never falls back to sample data.
+          Sandbox responses are always labelled <code>"mode": "sandbox"</code>. A failed workspace request returns an error; it never falls back to sample data.
         </p>
       </section>
     </>

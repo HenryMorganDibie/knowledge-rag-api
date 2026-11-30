@@ -14,7 +14,7 @@ export function SourceDrawer({ documentId, highlightChunk, onClose }: {
   useEffect(() => {
     let live = true;
     setEx(null);
-    call<DocumentResponse>("GET", `/demo/documents/${encodeURIComponent(documentId)}`).then((r) => live && setEx(r));
+    call<DocumentResponse>("GET", `/sandbox/documents/${encodeURIComponent(documentId)}`).then((r) => live && setEx(r));
     return () => { live = false; };
   }, [documentId]);
 

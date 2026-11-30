@@ -14,7 +14,7 @@ import { CodeBlock, ErrorNotice, ExchangeInspector, Skeleton } from "./common";
 type Access = "public" | "key" | "key-unless-open";
 
 function accessFor(path: string): Access {
-  if (path.startsWith("/health") || path.startsWith("/demo")) return "public";
+  if (path.startsWith("/health") || path.startsWith("/sandbox")) return "public";
   if (path === "/retrieve/" || path === "/ask/") return "key-unless-open";
   return "key";
 }
@@ -22,15 +22,15 @@ function accessFor(path: string): Access {
 // Example bodies for each POST endpoint. Field names match the Pydantic models
 // (they are validated against the live schema below before display).
 const EXAMPLES: Record<string, unknown> = {
-  "/demo/ask": { collection_id: "kestrel-compliance", query: "When must a suspicious activity report be filed?", top_k: 5, retrieval_mode: "hybrid" },
-  "/demo/retrieve": { collection_id: "lumen-it-operations", query: "lost laptop", top_k: 5, retrieval_mode: "keyword" },
-  "/demo/ingest": { collection_id: "lumen-developer-docs", scenario: "upstream_edit" },
+  "/sandbox/ask": { collection_id: "kestrel-compliance", query: "When must a suspicious activity report be filed?", top_k: 5, retrieval_mode: "hybrid" },
+  "/sandbox/retrieve": { collection_id: "lumen-it-operations", query: "lost laptop", top_k: 5, retrieval_mode: "keyword" },
+  "/sandbox/ingest": { collection_id: "lumen-developer-docs", scenario: "upstream_edit" },
   "/retrieve/": { query: "How do I configure SSO?", top_k: 5, diagnostics: true },
   "/ask/": { query: "What are the rate limits for the REST API?", top_k: 5 },
   "/debug/trace": { query: "How do I configure SSO?", acl_groups: ["engineering"], top_k: 5 },
   "/feedback/": { query: "How do I reset my password?", rating: "negative", failure_category: "wrong_answer", comment: "Answer covered API keys, not passwords", chunk_ids: [] },
 };
-const TRY_GET: Record<string, string> = { "/demo/documents/{document_id}": "/demo/documents/d360-webhooks", "/ingest/jobs/{job_id}": "" };
+const TRY_GET: Record<string, string> = { "/sandbox/documents/{document_id}": "/sandbox/documents/d360-webhooks", "/ingest/jobs/{job_id}": "" };
 
 const ERRORS: [string, string][] = [
   ["401", "Missing or invalid X-API-Key on a protected endpoint (or a live query when anonymous live queries are disabled)."],

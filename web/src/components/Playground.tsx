@@ -194,7 +194,7 @@ export function Playground({ collections }: { collections: Exchange<CollectionsR
     abortRef.current = ctrl;
     setLoading(true);
     setCompare(null);
-    const res = await call<AnswerResponse>("POST", "/demo/ask",
+    const res = await call<AnswerResponse>("POST", "/sandbox/ask",
       { collection_id: collectionId, query: trimmed, top_k: topK, retrieval_mode: mode }, ctrl.signal);
     if (ctrl.signal.aborted) return;
     setEx(res);
@@ -208,7 +208,7 @@ export function Playground({ collections }: { collections: Exchange<CollectionsR
     if (!q) return setValidation("Enter a question first.");
     setComparing(true);
     const results = await Promise.all(MODES.map((m) =>
-      call<RetrievalResponse>("POST", "/demo/retrieve", { collection_id: collectionId, query: q, top_k: 5, retrieval_mode: m.key })));
+      call<RetrievalResponse>("POST", "/sandbox/retrieve", { collection_id: collectionId, query: q, top_k: 5, retrieval_mode: m.key })));
     setCompare(results);
     setComparing(false);
   }
@@ -227,9 +227,9 @@ export function Playground({ collections }: { collections: Exchange<CollectionsR
   return (
     <>
       <div className="page-head">
-        <h1>API playground</h1>
+        <h1>Try Warrant</h1>
         <p>
-          Ask a question against a sample collection. <code>POST /demo/ask</code> retrieves passages, fuses rankings, enforces ACLs,
+          Ask a question against a sample collection. <code>POST /sandbox/ask</code> retrieves passages, fuses rankings, enforces ACLs,
           answers with a citation after every sentence, verifies each claim against its source, and returns a signed receipt.
           Every number shown is computed by the backend.
         </p>
@@ -297,7 +297,7 @@ export function Playground({ collections }: { collections: Exchange<CollectionsR
           <>
             <div className="row" style={{ justifyContent: "space-between", marginBottom: 6 }}>
               <StatusLine ex={ex} />
-              {data && <span className="tag demo">mode: demo · {data.model}</span>}
+              {data && <span className="tag demo">sandbox · {data.model}</span>}
             </div>
             <Tabs<ResultTab>
               label="Result views"

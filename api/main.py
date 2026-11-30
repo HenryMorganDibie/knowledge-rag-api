@@ -67,7 +67,8 @@ The platform key (`SERVICE_API_KEY`) administers tenants and acts on the default
 **Isolation.** Every query is scoped to the caller's tenant in SQL and by Postgres row-level security,
 then filtered by document ACL groups, failing closed.
 
-**Demo.** `/demo/*` is public and serves a bundled fictional knowledge base (`"mode": "demo"`).
+**Sandbox.** `/sandbox/*` is public and serves bundled fictional libraries (`"mode": "sandbox"`) so anyone can
+try Warrant without a workspace.
 """
 
 app = FastAPI(
@@ -124,7 +125,8 @@ app.include_router(v1_paid.public_router, prefix="/v1", tags=["Anchoring and pai
 app.include_router(v1_keys.router, prefix="/v1", tags=["Keys and identity"])
 app.include_router(v1_admin.router, prefix="/v1/admin", tags=["Platform admin"])
 app.include_router(mcp.router, prefix="/mcp", tags=["MCP (agents)"])
-app.include_router(demo.router, prefix="/demo", tags=["Demo (public sample data)"])
+app.include_router(demo.router, prefix="/sandbox", tags=["Sandbox (public sample libraries)"])
+app.include_router(demo.router, prefix="/demo", include_in_schema=False)   # pre-2.0 path
 app.include_router(ingest.router, prefix="/ingest", tags=["Ingestion jobs"])
 app.include_router(feedback.router, prefix="/feedback", tags=["Feedback"])
 app.include_router(debug.router, prefix="/debug", tags=["Debug"])

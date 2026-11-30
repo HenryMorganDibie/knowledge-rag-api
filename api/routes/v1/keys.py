@@ -11,7 +11,7 @@ from api.routes.v1.schemas import validate_groups
 from core.auth import Principal, mint_user_token, require
 from core.config import settings
 from core.database import get_db
-from core.models import ApiKey, utcnow
+from core.models import ApiKey, Tenant, utcnow
 
 router = APIRouter()
 
@@ -21,6 +21,20 @@ def _key_dict(k: ApiKey) -> dict:
             "created_at": k.created_at.isoformat() if k.created_at else None,
             "last_used_at": k.last_used_at.isoformat() if k.last_used_at else None,
             "revoked": k.revoked_at is not None}
+
+
+@router.get("/me")
+async def whoami(principal: Principal = Depends(require("query")), db=Depends(get_db)):
+    """The workspace and permissions behind the presented credential (used by the console to sign in)."""
+    tenant = await db.get(Tenant, principal.tenant_id)
+    return {
+        "workspace": {"id": str(principal.tenant_id), "slug": tenant.slug if tenant else None,
+                      "name": tenant.name if tenant else None, "plan": tenant.plan if tenant else None,
+                      "retain_content": bool(tenant and tenant.retain_content)},
+        "credential": {"kind": principal.kind, "scopes": sorted(principal.scopes),
+                       "key_id": str(principal.key_id) if principal.key_id else None,
+                       "groups": list(principal.token_groups) if principal.kind == "user_token" else None},
+    }
 
 
 @router.get("/keys")

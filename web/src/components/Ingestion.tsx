@@ -17,7 +17,7 @@ export function Ingestion() {
 
   async function run() {
     setLoading(true);
-    setEx(await call<SyncJob>("POST", "/demo/ingest", { collection_id: collectionId, scenario }));
+    setEx(await call<SyncJob>("POST", "/sandbox/ingest", { collection_id: collectionId, scenario }));
     setLoading(false);
   }
 
@@ -34,7 +34,7 @@ export function Ingestion() {
 
       <div className="notice" style={{ marginBottom: 14 }}>
         <div>
-          <strong>Sandboxed.</strong> Connector HTTP calls are not made from this page and the shared demo index is not modified.
+          <strong>Sandboxed.</strong> Connector HTTP calls are not made from this page and the shared sandbox index is not modified.
           Live syncs use <code>POST /ingest/document360</code> and <code>POST /ingest/sharepoint</code>, which require the server's
           service key and only target sources configured on the server.
         </div>

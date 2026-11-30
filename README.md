@@ -22,18 +22,26 @@ Built for regulated organisations first (fintechs, insurers, payment institution
 | Independent proof | None | Receipts batched into Merkle roots and **anchored on Solana** |
 | Selling knowledge | Not possible | **x402 paid endpoints**: agents buy single verified answers in USDC, charged only when an answer is given |
 
-## Live demo
+## Product surfaces
+
+| Surface | For | Where |
+|---|---|---|
+| **Console** | Compliance teams: ask, upload and revise documents, audit receipts, act on drift, manage connectors, webhooks and keys | web app, sign in with a workspace key |
+| **API** | Your systems: support tools, intranets, GRC platforms | `/v1/*`, Swagger at `/docs` |
+| **MCP** | AI agents acting for a specific employee | `POST /mcp` |
+| **SDKs** | Developers (Python, TypeScript), including offline receipt verification | `sdk/` |
+| **Sandbox** | Prospects: try Warrant on fictional sample libraries, no account needed | web app (Sandbox section), `/sandbox/*` |
 
 | | URL |
 |---|---|
-| Interactive demo | https://knowledge-rag-api-demo.vercel.app |
+| Web app (console and sandbox) | https://knowledge-rag-api-demo.vercel.app |
 | API, Swagger UI, ReDoc | https://knowledge-rag-api.vercel.app · `/docs` · `/redoc` |
 
-The public deployment runs in demo mode over bundled, fictional libraries ("Kestrel Payments" compliance library, "Lumen
-Cloud" docs). Demo answers use the production chunker, rank fusion, claim verifier, receipt signer and contradiction
-detector, with deterministic stand-ins for embeddings and the LLM. Try: ask *"How quickly do we acknowledge a complaint?"*,
-open **Verification & receipt**, then **Simulate a policy change** to watch the receipt go stale. The **Intelligence** page
-finds the retention-period conflict between the data retention schedule and a regulatory bulletin.
+The hosted deployment currently serves the sandbox; workspaces become available once it is given a database
+(`DATABASE_URL`) and workspaces are created with `POST /v1/admin/tenants`. In the sandbox, ask *"How quickly do we
+acknowledge a complaint?"*, open **Verification & receipt**, then **Simulate a policy change** to watch the receipt go stale.
+
+![The console's drift view after a policy revision invalidated an earlier answer](docs/images/warrant-console-drift.png)
 
 ![A verified answer, its signed receipt, and the drift simulation](docs/images/warrant-receipt-drift.png)
 
@@ -108,7 +116,8 @@ Full contracts at `/docs`. Authentication: `X-API-Key: wrt_...` or `Authorizatio
 | Paid knowledge | `POST/GET /v1/listings`, `GET /v1/payments`; public: `GET /v1/paid`, `POST /v1/paid/{slug}/ask` | billing |
 | Agents | `POST /mcp` (Model Context Protocol, Streamable HTTP) | query, drift |
 | Platform | `POST /v1/admin/tenants`, `POST /v1/admin/tenants/{id}/keys`, `POST /v1/admin/scheduler/tick` | platform key |
-| Public | `/demo/*`, `/health/*`, `GET /v1/anchors[/{id}]` | none |
+| Public | `/sandbox/*`, `/health/*`, `GET /v1/anchors[/{id}]` | none |
+| Workspace | `GET /v1/me` (who am I: workspace, credential kind, scopes) | query |
 
 Pre-v1 paths (`/retrieve`, `/ask`, `/ingest/*`, `/feedback`, `/debug/trace`) still work; the platform key maps to the default tenant.
 
@@ -212,7 +221,7 @@ and redirect hop is re-checked against private, loopback and link-local ranges.
 
 ## Quality
 
-`python -m evals.run demo` (offline) or `python -m evals.run live --url ... --key ...` with your own golden set.
+`python -m evals.run demo` (offline, against the sandbox libraries) or `python -m evals.run live --url ... --key ...` with your own golden set.
 Current results on the bundled corpus (24 questions, including unanswerable and ACL-protected ones):
 
 | recall@5 | MRR | answer accuracy | citation precision | correct abstention | false abstention |
@@ -244,7 +253,7 @@ pip install -r requirements-dev.txt
 pytest                                                         # unit tests, no services needed
 TEST_DATABASE_URL=postgresql+asyncpg://postgres:pw@localhost:5432/warrant_test pytest tests/integration
 cd sdk/typescript && npm test                                  # TypeScript SDK
-cd web && npm ci && npm run lint && npm run typecheck && npm run build
+cd web && npm ci && npm run lint && npm run typecheck && npm run build   # VITE_API_BASE_URL=<api url>
 ```
 
 The integration suite rebuilds the schema per test and runs the app as an ordinary role, so row-level security is exercised.
@@ -262,7 +271,7 @@ Cross-language tests prove both SDKs canonicalise and verify receipts byte for b
 ## Project layout
 
 ```
-api/            FastAPI app, middleware, routes (v1/, mcp.py, demo.py, legacy)
+api/            FastAPI app, middleware, routes (v1/, mcp.py, sandbox in demo.py, legacy)
 core/           config, database (RLS), models, auth, secretbox, netguard, text utilities
 ingestion/      parsers, chunker, embedder, pipeline, sync runner, connectors/
 retrieval/      hybrid retriever (vector + full text, RRF, ACL, tenant)
@@ -277,8 +286,8 @@ providers/      LLM and embedding providers
 scheduler.py    syncs, webhook retries, anchoring
 sdk/            Python and TypeScript SDKs
 evals/          evaluation harness and golden sets
-demo/           public demo engine and fictional corpora
-web/            demo frontend (Vite + React)
+demo/           sandbox engine and fictional sample libraries
+web/            web app: console and sandbox (Vite + React)
 ```
 
 ## License
