@@ -13,7 +13,7 @@ from fastapi.openapi.docs import get_redoc_html
 from fastapi.responses import HTMLResponse, JSONResponse
 
 from api.middleware import HardeningMiddleware
-from api.routes import retrieval, orchestrator, feedback, debug, ingest, health, demo
+from api.routes import retrieval, orchestrator, feedback, debug, ingest, health, demo, mcp
 from api.routes.v1 import admin as v1_admin, documents as v1_documents, keys as v1_keys, query as v1_query
 from api.routes.v1 import drift as v1_drift, receipts as v1_receipts, webhooks as v1_webhooks
 import drift.service  # noqa: F401  (registers the drift publish hook)
@@ -87,7 +87,7 @@ app.add_middleware(
     allow_origins=settings.allowed_origins,
     allow_credentials=False,  # API keys travel in headers, never cookies
     allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
-    allow_headers=["Content-Type", "Authorization", API_KEY_HEADER],
+    allow_headers=["Content-Type", "Authorization", API_KEY_HEADER, "Mcp-Protocol-Version"],
     expose_headers=["X-Request-ID", "Retry-After"],
     max_age=600,
 )
@@ -112,6 +112,7 @@ app.include_router(v1_drift.router, prefix="/v1", tags=["Drift and analysis"])
 app.include_router(v1_webhooks.router, prefix="/v1", tags=["Webhooks"])
 app.include_router(v1_keys.router, prefix="/v1", tags=["Keys and identity"])
 app.include_router(v1_admin.router, prefix="/v1/admin", tags=["Platform admin"])
+app.include_router(mcp.router, prefix="/mcp", tags=["MCP (agents)"])
 app.include_router(demo.router, prefix="/demo", tags=["Demo (public sample data)"])
 app.include_router(ingest.router, prefix="/ingest", tags=["Ingestion jobs"])
 app.include_router(feedback.router, prefix="/feedback", tags=["Feedback"])
