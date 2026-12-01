@@ -191,7 +191,10 @@ class Settings(BaseSettings):
     # --- Accounts: self-serve sign-up and email sign-in ---
     SIGNUP_ENABLED: bool = True
     APP_URL: str = "https://probative.vercel.app"     # where emailed links point
-    RESEND_API_KEY: str = ""                           # email provider; without it links are only logged
+    EMAIL_PROVIDER: str = "auto"                       # auto | sendbyte | resend
+    SENDBYTE_API_KEY: str = ""                         # SendByte (sk_live_... sends; sk_test_... is sandboxed)
+    SENDBYTE_BASE_URL: str = "https://api.sendbyte.africa"
+    RESEND_API_KEY: str = ""                           # without any provider key, links are only logged
     EMAIL_FROM: str = "Probative <onboarding@resend.dev>"
     LOGIN_TOKEN_TTL_MINUTES: int = 20
     SESSION_TTL_SECONDS: int = 12 * 3600

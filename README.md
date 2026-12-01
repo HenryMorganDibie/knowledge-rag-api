@@ -294,7 +294,7 @@ See `.env.example`. The most important settings:
 | `ANCHORING_ENABLED`, `SOLANA_RPC_URL`, `SOLANA_NETWORK`, `SOLANA_ANCHOR_KEYPAIR` | On-chain anchoring |
 | `X402_FACILITATOR_URL`, `X402_FEE_PAYER` | Paid knowledge endpoints |
 | `SECRETS_ENCRYPTION_KEY` | Fernet key for stored credentials (defaults to one derived from `SECRET_KEY`) |
-| `APP_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, `SIGNUP_ENABLED` | Self-serve sign-up and email sign-in links (without `RESEND_API_KEY`, sign-up returns 503 in production; in development the link is returned as `dev_link`) |
+| `APP_URL`, `EMAIL_PROVIDER`, `SENDBYTE_API_KEY` or `RESEND_API_KEY`, `EMAIL_FROM`, `SIGNUP_ENABLED` | Self-serve sign-up and email sign-in links via SendByte or Resend (`EMAIL_FROM` must be on a verified sending domain; without a provider key, sign-up returns 503 in production and in development the link is returned as `dev_link`) |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_STARTER`, `STRIPE_PRICE_STARTER_OVERAGE`, `STRIPE_PRICE_PRO`, `STRIPE_PRICE_PRO_OVERAGE`, `STRIPE_METER_EVENT_NAME` | Plans and billing (see below) |
 | `BILLING_ENFORCE_LIMITS` | Enforce plan allowances and limits (default on) |
 

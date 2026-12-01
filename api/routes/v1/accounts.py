@@ -97,7 +97,7 @@ async def _send_link(db, *, email: str, purpose: str, tenant_id=None, role=None,
     try:
         sent = await send_email(email, subject, html, text)
     except EmailNotConfigured:
-        raise HTTPException(503, "Email delivery is not configured on this deployment (RESEND_API_KEY).")
+        raise HTTPException(503, "Email delivery is not configured on this deployment (SENDBYTE_API_KEY or RESEND_API_KEY).")
     except RuntimeError:
         raise HTTPException(502, "The email could not be sent. Try again shortly.")
     out = {"sent": True, "expires_in_minutes": settings.LOGIN_TOKEN_TTL_MINUTES}

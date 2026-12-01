@@ -1,9 +1,11 @@
 """
-Transactional email. Resend when RESEND_API_KEY is set; otherwise messages
-are logged, which is enough for local development but not for production
-(sign-up refuses to start there without a provider).
+Transactional email: SendByte (SENDBYTE_API_KEY) or Resend (RESEND_API_KEY),
+chosen by EMAIL_PROVIDER (auto picks whichever key is set, SendByte first).
+Without a provider messages are only logged, which is enough for local
+development but not for production (sign-up refuses to start there).
 """
 
+import uuid
 from dataclasses import dataclass
 from typing import Optional
 
@@ -14,6 +16,7 @@ from core.logger import get_logger
 
 logger = get_logger(__name__)
 RESEND_URL = "https://api.resend.com/emails"
+SENDBYTE_PATH = "/v1/emails"
 
 # Tests inject an httpx.MockTransport.
 _transport: Optional[httpx.AsyncBaseTransport] = None
@@ -29,16 +32,63 @@ class SentEmail:
     id: Optional[str] = None
 
 
+def provider() -> str:
+    """sendbyte | resend | log"""
+    choice = settings.EMAIL_PROVIDER.strip().lower()
+    if choice == "sendbyte" or (choice == "auto" and settings.SENDBYTE_API_KEY):
+        return "sendbyte" if settings.SENDBYTE_API_KEY else "log"
+    if choice == "resend" or (choice == "auto" and settings.RESEND_API_KEY):
+        return "resend" if settings.RESEND_API_KEY else "log"
+    return "log"
+
+
 def email_configured() -> bool:
-    return bool(settings.RESEND_API_KEY)
+    return provider() != "log"
+
+
+async def _send_sendbyte(to: str, subject: str, html: str, text: str) -> SentEmail:
+    body = {"from": settings.EMAIL_FROM, "to": to, "subject": subject, "html": html, "text": text,
+            "idempotency_key": str(uuid.uuid4()), "tags": ["auth"]}
+    headers = {"authorization": f"Bearer {settings.SENDBYTE_API_KEY}", "content-type": "application/json",
+               "user-agent": "probative-api"}
+    url = settings.SENDBYTE_BASE_URL.rstrip("/") + SENDBYTE_PATH
+    resp = None
+    async with httpx.AsyncClient(timeout=15.0, transport=_transport) as client:
+        for attempt in range(2):   # the idempotency key makes a retry safe
+            try:
+                resp = await client.post(url, headers=headers, json=body)
+            except httpx.HTTPError as e:
+                if attempt == 0:
+                    continue
+                raise RuntimeError(f"email provider unreachable ({type(e).__name__})") from e
+            if resp.status_code in (429, 500, 502, 503) and attempt == 0:
+                continue
+            break
+    if resp is None or resp.status_code >= 300:
+        detail = ""
+        try:
+            err = (resp.json() or {}).get("error") or {}
+            detail = f"{err.get('code')}: {err.get('message')}"
+        except Exception:
+            pass
+        logger.error(f"SendByte rejected an email (HTTP {getattr(resp, 'status_code', '?')}) {detail}")
+        raise RuntimeError(f"email provider returned HTTP {getattr(resp, 'status_code', '?')}")
+    try:
+        sent_id = (resp.json() or {}).get("id")
+    except ValueError:
+        sent_id = None
+    return SentEmail(provider="sendbyte", id=sent_id)
 
 
 async def send_email(to: str, subject: str, html: str, text: str) -> SentEmail:
-    if not settings.RESEND_API_KEY:
+    which = provider()
+    if which == "log":
         if settings.APP_ENV == "production":
-            raise EmailNotConfigured("RESEND_API_KEY is not set")
+            raise EmailNotConfigured("no email provider is configured (SENDBYTE_API_KEY or RESEND_API_KEY)")
         logger.info(f"[email not sent: no provider] to={to} subject={subject!r}")
         return SentEmail(provider="log")
+    if which == "sendbyte":
+        return await _send_sendbyte(to, subject, html, text)
     async with httpx.AsyncClient(timeout=15.0, transport=_transport) as client:
         resp = await client.post(RESEND_URL, headers={"Authorization": f"Bearer {settings.RESEND_API_KEY}"},
                                  json={"from": settings.EMAIL_FROM, "to": [to], "subject": subject,
