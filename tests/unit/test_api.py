@@ -262,3 +262,24 @@ def test_cron_tick_requires_the_cron_secret(client, monkeypatch):
     monkeypatch.setattr(settings, "CRON_SECRET", "cron-secret-value")
     assert client.get("/v1/admin/scheduler/tick", headers={"Authorization": "Bearer wrong"}).status_code == 401
     assert client.post("/v1/admin/migrate").status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_embedding_health_follows_the_configured_provider(monkeypatch):
+    from core import integrations
+    monkeypatch.setattr(settings, "EMBEDDING_PROVIDER", "local")
+    assert (await integrations.check_embeddings())["state"] == "connected"
+    monkeypatch.setattr(settings, "EMBEDDING_PROVIDER", "gemini")
+    monkeypatch.setattr(settings, "GEMINI_API_KEY", "")
+    r = await integrations.check_embeddings()
+    assert r["state"] == "unavailable" and r["missing_config"] == ["GEMINI_API_KEY"]
+
+
+def test_database_errors_expose_only_the_sqlstate():
+    from core.integrations import _describe_error
+
+    class PoolerError(Exception):
+        sqlstate = "XX000"
+
+    assert _describe_error(PoolerError("Tenant or user not found: warrant_app.secret")) == \
+        "check failed (PoolerError, SQLSTATE XX000)"

@@ -39,7 +39,9 @@ async def lifespan(app: FastAPI):
             if settings.REQUIRE_DATABASE_ON_STARTUP:
                 raise
             # Keep serving demo mode and health diagnostics; live routes report 503/disconnected.
-            logger.error(f"Database initialisation failed ({type(e).__name__}); live endpoints unavailable.")
+            # Server logs only (never returned to clients); the DSN and password are not part of the message.
+            detail = str(e).splitlines()[0][:300] if str(e) else ""
+            logger.error(f"Database initialisation failed ({type(e).__name__}: {detail}); live endpoints unavailable.")
     else:
         logger.info("DATABASE_URL not set: live endpoints disabled, demo mode only.")
     if settings.DEMO_MODE_ENABLED:

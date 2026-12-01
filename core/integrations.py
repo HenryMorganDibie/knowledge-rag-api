@@ -59,6 +59,10 @@ def _describe_error(exc: BaseException) -> str:
     if isinstance(exc, httpx.HTTPError):
         return "network error reaching the service"
     name = type(exc).__name__
+    sqlstate = getattr(exc, "sqlstate", None) or getattr(getattr(exc, "orig", None), "sqlstate", None)
+    if sqlstate:
+        # SQLSTATE codes are safe to expose and pinpoint the cause (e.g. XX000 from a connection pooler).
+        name = f"{name}, SQLSTATE {sqlstate}"
     if "Auth" in name or "Password" in name or "Credential" in name:
         return "authentication failed"
     if name in ("ConnectionRefusedError", "OSError", "gaierror", "ConnectionError"):
@@ -127,22 +131,34 @@ async def check_database() -> List[dict]:
 
 
 async def check_embeddings() -> dict:
-    """Retrieves the embedding model's metadata: authenticated but costs no tokens."""
-    name = f"OpenAI embeddings ({settings.EMBEDDING_MODEL})"
-    if not settings.OPENAI_API_KEY.strip():
-        return _result("embeddings", name, UNAVAILABLE, "OPENAI_API_KEY is not set.", missing=["OPENAI_API_KEY"])
+    """Checks the configured embedding provider without spending tokens."""
+    provider = settings.EMBEDDING_PROVIDER.strip().lower()
+    if provider == "local":
+        return _result("embeddings", f"Local embeddings ({settings.EMBEDDING_DIM}-d hashing)", CONNECTED,
+                       "In-process deterministic embeddings; no external service.", checked="in-process",
+                       facts={"dimensions": settings.EMBEDDING_DIM})
+    if provider == "gemini":
+        name = f"Gemini embeddings ({settings.GEMINI_EMBEDDING_MODEL})"
+        if not settings.GEMINI_API_KEY.strip():
+            return _result("embeddings", name, UNAVAILABLE, "GEMINI_API_KEY is not set.", missing=["GEMINI_API_KEY"])
+        url = f"{settings.GEMINI_BASE_URL.rstrip('/')}/models/{settings.GEMINI_EMBEDDING_MODEL}"
+        headers = {"x-goog-api-key": settings.GEMINI_API_KEY}
+        check = f"GET /models/{settings.GEMINI_EMBEDDING_MODEL}"
+    else:
+        name = f"OpenAI embeddings ({settings.EMBEDDING_MODEL})"
+        if not settings.OPENAI_API_KEY.strip():
+            return _result("embeddings", name, UNAVAILABLE, "OPENAI_API_KEY is not set.", missing=["OPENAI_API_KEY"])
+        url = f"https://api.openai.com/v1/models/{settings.EMBEDDING_MODEL}"
+        headers = {"Authorization": f"Bearer {settings.OPENAI_API_KEY}"}
+        check = f"GET /v1/models/{settings.EMBEDDING_MODEL}"
 
     async def probe() -> dict:
         async with httpx.AsyncClient(timeout=settings.INTEGRATION_CHECK_TIMEOUT_SECONDS) as client:
-            resp = await client.get(
-                f"https://api.openai.com/v1/models/{settings.EMBEDDING_MODEL}",
-                headers={"Authorization": f"Bearer {settings.OPENAI_API_KEY}"},
-            )
+            resp = await client.get(url, headers=headers)
             resp.raise_for_status()
-        return {"model": settings.EMBEDDING_MODEL, "dimensions": settings.EMBEDDING_DIM}
+        return {"provider": provider, "dimensions": settings.EMBEDDING_DIM}
 
     facts, err, ms = await _timed(probe)
-    check = f"GET /v1/models/{settings.EMBEDDING_MODEL}"
     if err is not None:
         return _result("embeddings", name, DISCONNECTED, f"Key configured but check failed: {_describe_error(err)}.",
                        checked=check, latency_ms=ms)
