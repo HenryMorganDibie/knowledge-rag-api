@@ -184,6 +184,16 @@ class Settings(BaseSettings):
     EMAIL_FROM: str = "Probative <onboarding@resend.dev>"
     LOGIN_TOKEN_TTL_MINUTES: int = 20
     SESSION_TTL_SECONDS: int = 12 * 3600
+
+    # --- Billing (Stripe) ---
+    BILLING_ENFORCE_LIMITS: bool = True
+    STRIPE_SECRET_KEY: str = ""
+    STRIPE_WEBHOOK_SECRET: str = ""
+    STRIPE_PRICE_TEAM: str = ""                # recurring $299/month base price
+    STRIPE_PRICE_TEAM_OVERAGE: str = ""        # metered price on the meter below (first 10,000 free, then $0.02)
+    STRIPE_PRICE_BUSINESS: str = ""            # recurring $1,500/month base price
+    STRIPE_PRICE_BUSINESS_OVERAGE: str = ""    # metered price (first 100,000 free, then $0.01)
+    STRIPE_METER_EVENT_NAME: str = "probative_verified_answers"
     RATE_LIMIT_STATUS_PER_MINUTE: int = 30
     MAX_REQUEST_BYTES: int = 32_768
     REQUEST_TIMEOUT_SECONDS: float = 30.0

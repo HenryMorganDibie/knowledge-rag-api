@@ -24,7 +24,7 @@ cron_router = APIRouter()
 class TenantCreate(BaseModel):
     slug: str = Field(pattern=r"^[a-z0-9][a-z0-9-]{1,62}$")
     name: str = Field(min_length=1, max_length=200)
-    plan: str = Field(default="developer", pattern="^(developer|business|enterprise)$")
+    plan: str = Field(default="developer", pattern="^(developer|team|business|enterprise)$")
     retain_content: bool = Field(default=False, description="Store query and answer text on receipts.")
 
 
@@ -70,6 +70,25 @@ async def create_tenant(body: TenantCreate, db=Depends(get_db)):
         raise HTTPException(status_code=409, detail=f"Tenant slug '{body.slug}' already exists.")
     key = await issue_key(db, tenant.id, "initial", sorted(ALL_SCOPES))
     return {"tenant": tenant_dict(tenant), "api_key": key}
+
+
+class TenantPatch(BaseModel):
+    plan: Optional[str] = Field(default=None, pattern="^(developer|team|business|enterprise)$")
+    name: Optional[str] = Field(default=None, min_length=1, max_length=200)
+    is_active: Optional[bool] = None
+    retain_content: Optional[bool] = None
+
+
+@router.patch("/tenants/{tenant_id}")
+async def update_tenant(tenant_id: uuid.UUID, body: TenantPatch, db=Depends(get_db)):
+    """Change a tenant's plan (e.g. an Enterprise contract signed offline), name or status."""
+    tenant = await db.get(Tenant, tenant_id)
+    if tenant is None:
+        raise HTTPException(status_code=404, detail="Tenant not found.")
+    for k, v in body.model_dump(exclude_unset=True).items():
+        setattr(tenant, k, v)
+    await db.commit()
+    return {"tenant": tenant_dict(tenant)}
 
 
 @router.get("/tenants")

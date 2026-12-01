@@ -43,6 +43,8 @@ async def tick() -> dict:
         await sync.run_connector_sync(job.id, tenant_id, connector_id)
         report["syncs"].append({"connector_id": str(connector_id), "job_id": str(job.id)})
     report["webhooks"] = await dispatch_pending(None)
+    from billing.service import report_all_pending
+    report["usage"] = await report_all_pending()
     try:
         from anchoring.service import anchor_pending
         report["anchoring"] = await anchor_pending()

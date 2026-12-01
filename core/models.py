@@ -53,6 +53,12 @@ class Tenant(Base):
     settings_ = Column("settings", JSON, default=dict)
     is_active = Column(Boolean, nullable=False, default=True)
     created_at = Column(DateTime, default=utcnow)
+    # Billing (Stripe). Without a subscription the usage period is the calendar month (UTC).
+    stripe_customer_id = Column(String(64), index=True)
+    stripe_subscription_id = Column(String(64))
+    subscription_status = Column(String(32))       # active | trialing | past_due | canceled | ...
+    current_period_start = Column(DateTime)
+    current_period_end = Column(DateTime)
 
 
 class ApiKey(Base):
@@ -473,9 +479,30 @@ class PaymentRecord(Base):
     created_at = Column(DateTime, default=utcnow, index=True)
 
 
+# --------------------------------------------------------------------------- usage
+
+class UsageEvent(Base):
+    """
+    One billable unit: a verified (non-abstained) answer. Abstentions are never
+    billed. The receipt ID doubles as the idempotency key when usage is reported
+    to Stripe, so a retried report cannot bill twice.
+    """
+    __tablename__ = "usage_events"
+    __table_args__ = (Index("ix_usage_events_tenant_created", "tenant_id", "created_at"),)
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id = _tenant_fk()
+    kind = Column(String(32), nullable=False, default="verified_answer")
+    receipt_id = Column(String(40), nullable=False, unique=True)
+    quantity = Column(Integer, nullable=False, default=1)
+    created_at = Column(DateTime, nullable=False, default=utcnow)
+    reported_at = Column(DateTime)           # sent to Stripe as a meter event
+    report_error = Column(Text)
+
+
 # Tables protected by row-level security (see core/database.py).
 TENANT_TABLES = [
     "document_sources", "document_revisions", "document_chunks", "feedback_logs", "ingestion_jobs",
     "answer_receipts", "receipt_citations", "drift_events", "webhook_endpoints", "webhook_deliveries",
-    "connector_configs", "payment_records", "sources",
+    "connector_configs", "payment_records", "sources", "usage_events",
 ]

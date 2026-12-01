@@ -1,10 +1,11 @@
 """Retrieval and grounded answers (v1)."""
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, BackgroundTasks, Depends
 
 from api.routes.v1.schemas import AskRequest, RetrieveRequest
 from core.auth import Context, context
 from core.config import settings
+from billing.service import check_answer_quota, record_answer, report_usage
 from provenance.web import refresh_due
 from core.security import rate_limit
 from orchestrator.answer_engine import answer
@@ -28,6 +29,7 @@ async def run_retrieve(body: RetrieveRequest, ctx: Context) -> dict:
 async def run_ask(body: AskRequest, ctx: Context) -> dict:
     """Answer, verify and issue a signed receipt (abstentions get receipts too)."""
     groups = ctx.principal.resolve_groups(body.acl_groups)
+    await check_answer_quota(ctx.db, ctx.tenant_id)
     sources = getattr(body, "sources", None)
     live = []
     if getattr(body, "refresh_live", True):
@@ -38,6 +40,8 @@ async def run_ask(body: AskRequest, ctx: Context) -> dict:
     if live:
         result["live_refresh"] = live
     result["receipt"] = await issue_receipt(ctx.db, ctx.principal, body.query, result, groups)
+    if not result["abstained"]:
+        await record_answer(ctx.db, ctx.tenant_id, result["receipt"]["id"])   # abstentions are never billed
     result.pop("context", None)
     return result
 
@@ -49,10 +53,13 @@ async def retrieve_endpoint(body: RetrieveRequest, ctx: Context = Depends(contex
 
 
 @router.post("/ask", dependencies=[_query_limit])
-async def ask_endpoint(body: AskRequest, ctx: Context = Depends(context("query"))):
+async def ask_endpoint(body: AskRequest, background: BackgroundTasks, ctx: Context = Depends(context("query"))):
     """
     Grounded answer with an inline citation after every sentence. Every claim is
     verified against the passage it cites; the response carries the verdicts and
     a signed receipt that pins the exact document revisions relied on.
     """
-    return await run_ask(body, ctx)
+    result = await run_ask(body, ctx)
+    if not result["abstained"]:
+        background.add_task(report_usage, ctx.tenant_id)
+    return result

@@ -1,5 +1,5 @@
 import {
-  Activity, BookOpen, FileStack, FileText, Fingerprint, FlaskConical, KeyRound, Layers, LogOut, MessageSquareText,
+  Activity, BookOpen, CreditCard, FileStack, FileText, Fingerprint, FlaskConical, KeyRound, Layers, LogOut, MessageSquareText,
   Plug, Radar, Split, Users, Webhook, type LucideIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -15,12 +15,13 @@ import {
   loadStoredKey, resolveSession, signOut, type Session,
 } from "./components/Console";
 import { ConsoleTeam, SignIn, SignUp, Verify, WorkspaceSwitcher } from "./components/Account";
+import { ConsoleBilling } from "./components/Billing";
 import { Landing } from "./landing/Landing";
 
 export type Page =
   | "home"
   | "signup" | "verify"
-  | "ask" | "documents" | "receipts" | "drift" | "connectors" | "webhooks" | "keys" | "team"
+  | "ask" | "documents" | "receipts" | "drift" | "connectors" | "webhooks" | "keys" | "team" | "billing"
   | "playground" | "intelligence" | "ingestion"
   | "integrations" | "reference";
 
@@ -39,6 +40,7 @@ const GROUPS: Group[] = [
       { key: "webhooks", label: "Webhooks", icon: Webhook },
       { key: "keys", label: "API keys", icon: KeyRound },
       { key: "team", label: "Team", icon: Users },
+      { key: "billing", label: "Billing", icon: CreditCard },
     ],
   },
   {
@@ -203,6 +205,7 @@ export default function App() {
               {page === "webhooks" && <ConsoleWebhooks session={session} />}
               {page === "keys" && <ConsoleKeys session={session} />}
               {page === "team" && <ConsoleTeam session={session} />}
+              {page === "billing" && <ConsoleBilling session={session} />}
             </>
           )}
           {page === "playground" && <Playground collections={collections} />}

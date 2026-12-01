@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 
 from core import secretbox
+from billing.service import enforce_limit
 from core.auth import Context, context
 from core.config import settings
 from core.models import WebhookDelivery, WebhookEndpoint, utcnow
@@ -49,6 +50,7 @@ async def _get(ctx: Context, webhook_id: uuid.UUID) -> WebhookEndpoint:
 
 @router.post("/webhooks", status_code=201)
 async def create_webhook(body: WebhookCreate, ctx: Context = Depends(context("webhooks"))):
+    await enforce_limit(ctx.db, ctx.tenant_id, "webhooks")
     try:
         if not webhooks._skip_dns_check:
             await assert_public_url(body.url, allow_http=settings.WEBHOOK_ALLOW_HTTP)

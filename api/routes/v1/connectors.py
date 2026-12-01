@@ -9,6 +9,7 @@ from sqlalchemy import select
 
 from api.routes.v1.schemas import validate_groups
 from core import secretbox
+from billing.service import enforce_limit
 from core.auth import Context, context
 from core.models import ConnectorConfig
 from core.netguard import UnsafeURL, check_url_shape
@@ -74,6 +75,7 @@ async def connector_types(ctx: Context = Depends(context("connectors"))):
 
 @router.post("/connectors", status_code=201)
 async def create_connector(body: ConnectorCreate, ctx: Context = Depends(context("connectors"))):
+    await enforce_limit(ctx.db, ctx.tenant_id, "connectors")
     try:
         cls = get_connector_class(body.type)
         cls.validate(body.config, body.secrets)

@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
 
 from api.routes.v1.admin import issue_key, tenant_dict
+from billing.service import enforce_limit
 from core.auth import ALL_SCOPES, ROLE_SCOPES, Principal, mint_session_token, require
 from core.config import settings
 from core.database import get_db
@@ -254,6 +255,7 @@ async def invite(body: InviteIn, principal: Principal = Depends(require("members
         Membership.tenant_id == principal.tenant_id, User.email == body.email))).scalar_one_or_none()
     if existing:
         raise HTTPException(409, f"{body.email} is already a member.")
+    await enforce_limit(db, principal.tenant_id, "members")
     tenant = await db.get(Tenant, principal.tenant_id)
     out = await _send_link(db, email=body.email, purpose="invite", tenant_id=principal.tenant_id, role=body.role,
                            workspace_name=tenant.name,

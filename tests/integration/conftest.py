@@ -83,6 +83,9 @@ def live_settings(monkeypatch):
     monkeypatch.setattr(settings, "REQUIRE_DATABASE_ON_STARTUP", True)
     monkeypatch.setattr(settings, "RATE_LIMIT_QUERY_PER_MINUTE", 10_000)
     monkeypatch.setattr(settings, "RATE_LIMIT_INGEST_PER_MINUTE", 10_000)
+    monkeypatch.setattr(settings, "RATE_LIMIT_AUTH_PER_MINUTE", 10_000)
+    # Plan limits are exercised in test_billing_live; other suites test features, not plans.
+    monkeypatch.setattr(settings, "BILLING_ENFORCE_LIMITS", False)
     database._engine = None
     database._sessionmaker = None
     yield settings

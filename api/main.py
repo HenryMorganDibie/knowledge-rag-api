@@ -17,7 +17,7 @@ from api.routes import retrieval, orchestrator, feedback, debug, ingest, health,
 from api.routes.v1 import admin as v1_admin, documents as v1_documents, keys as v1_keys, query as v1_query
 from api.routes.v1 import drift as v1_drift, receipts as v1_receipts, webhooks as v1_webhooks
 from api.routes.v1 import connectors as v1_connectors, paid as v1_paid, sources as v1_sources
-from api.routes.v1 import accounts as v1_accounts
+from api.routes.v1 import accounts as v1_accounts, billing as v1_billing
 import drift.service  # noqa: F401  (registers the drift publish hook)
 from core.config import settings
 from core.database import database_configured, init_db
@@ -128,6 +128,8 @@ app.include_router(v1_paid.router, prefix="/v1", tags=["Anchoring and paid knowl
 app.include_router(v1_paid.public_router, prefix="/v1", tags=["Anchoring and paid knowledge"])
 app.include_router(v1_keys.router, prefix="/v1", tags=["Keys and identity"])
 app.include_router(v1_accounts.router, prefix="/v1", tags=["Accounts and team"])
+app.include_router(v1_billing.router, prefix="/v1", tags=["Billing"])
+app.include_router(v1_billing.public_router, prefix="/v1", tags=["Billing"])
 app.include_router(v1_admin.router, prefix="/v1/admin", tags=["Platform admin"])
 app.include_router(v1_admin.cron_router, prefix="/v1/admin")
 app.include_router(mcp.router, prefix="/mcp", tags=["MCP (agents)"])
