@@ -100,7 +100,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    document.title = page === "home" ? "Probative · Answers your auditors can verify" : `${TITLES[page] ?? "Probative"} · Probative`;
+    document.title = page === "home" ? "Probative · The provenance layer for AI answers" : `${TITLES[page] ?? "Probative"} · Probative`;
   }, [page]);
 
   const go = useCallback((p: string) => {

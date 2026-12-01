@@ -3,7 +3,7 @@ import { twMerge } from "tailwind-merge";
 
 export const BRAND = {
   name: "Probative",
-  tagline: "Answers your auditors can verify",
+  tagline: "The provenance layer for AI answers",
 };
 
 export function cn(...inputs: Parameters<typeof clsx>) {
