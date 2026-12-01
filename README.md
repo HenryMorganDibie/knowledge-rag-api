@@ -41,6 +41,10 @@ New workspaces are created by the platform operator with `POST /v1/admin/tenants
 workspace's first API key, which signs in to the console. In the sandbox, ask *"How quickly do we acknowledge a
 complaint?"*, open **Verification & receipt**, then **Simulate a policy change** to watch the receipt go stale.
 
+![Probative landing page: answers your auditors can verify](docs/images/probative-landing-hero.png)
+
+![The product: claim verification, signed receipts, drift detection, contradiction scans](docs/images/probative-landing-features.png)
+
 ![The console's drift view after a policy revision invalidated an earlier answer](docs/images/probative-console-drift.png)
 
 ![A verified answer, its signed receipt, and the drift simulation](docs/images/probative-receipt-drift.png)
