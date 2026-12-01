@@ -34,7 +34,7 @@ async def whoami(principal: Principal = Depends(require("query")), db=Depends(ge
         "credential": {"kind": principal.kind, "scopes": sorted(principal.scopes),
                        "key_id": str(principal.key_id) if principal.key_id else None,
                        "groups": list(principal.token_groups) if principal.kind == "user_token" else None,
-                       "role": principal.role},
+                       **({"role": principal.role} if principal.kind == "session" else {})},
         "user": await _user(db, principal),
     }
 
