@@ -110,6 +110,9 @@ async def init_db():
     Safe to run on every startup (all DDL is idempotent).
     """
     async with get_engine().begin() as conn:
+        # Serverless platforms start several instances at once; serialise the bootstrap so concurrent
+        # CREATE TABLE / CREATE TYPE statements cannot collide. Released when the transaction ends.
+        await conn.execute(text("SELECT pg_advisory_xact_lock(7262104411)"))
         # Enable pgvector
         await conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
         await conn.execute(text("CREATE EXTENSION IF NOT EXISTS pg_trgm"))
