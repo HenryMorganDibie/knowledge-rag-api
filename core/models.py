@@ -74,6 +74,50 @@ class ApiKey(Base):
     revoked_at = Column(DateTime)
 
 
+class User(Base):
+    """A person who signs in to the console. Platform table: a user may belong to several workspaces."""
+    __tablename__ = "users"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    email = Column(String(320), nullable=False, unique=True)    # stored lower-cased
+    name = Column(String(200))
+    is_active = Column(Boolean, nullable=False, default=True)
+    created_at = Column(DateTime, default=utcnow)
+    last_login_at = Column(DateTime)
+
+
+class Membership(Base):
+    """A user's role in one workspace (tenant): owner, admin or member."""
+    __tablename__ = "memberships"
+    __table_args__ = (UniqueConstraint("user_id", "tenant_id", name="uq_memberships_user_tenant"),)
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    tenant_id = Column(UUID(as_uuid=True), ForeignKey("tenants.id"), nullable=False, index=True)
+    role = Column(String(16), nullable=False, default="member")
+    invited_by = Column(UUID(as_uuid=True))
+    created_at = Column(DateTime, default=utcnow)
+
+
+class LoginToken(Base):
+    """
+    Single-use emailed link (sign-up, sign-in or invitation). Only a SHA-256
+    of the token is stored; it expires after LOGIN_TOKEN_TTL_MINUTES.
+    """
+    __tablename__ = "login_tokens"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    token_hash = Column(String(64), nullable=False, unique=True)
+    email = Column(String(320), nullable=False, index=True)
+    purpose = Column(String(16), nullable=False)        # signup | login | invite
+    tenant_id = Column(UUID(as_uuid=True), nullable=True)
+    role = Column(String(16))
+    payload = Column(JSON, default=dict)
+    created_at = Column(DateTime, default=utcnow)
+    expires_at = Column(DateTime, nullable=False)
+    used_at = Column(DateTime)
+
+
 # --------------------------------------------------------------------------- knowledge
 
 class Source(Base):

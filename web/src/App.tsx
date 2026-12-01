@@ -1,6 +1,6 @@
 import {
   Activity, BookOpen, FileStack, FileText, Fingerprint, FlaskConical, KeyRound, Layers, LogOut, MessageSquareText,
-  Plug, Radar, Split, Webhook, type LucideIcon,
+  Plug, Radar, Split, Users, Webhook, type LucideIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { API_BASE, API_CONFIGURED, call, type CollectionsResponse, type Exchange, type IntegrationStatus } from "./api";
@@ -12,13 +12,15 @@ import { ApiReference } from "./components/ApiReference";
 import { Intelligence } from "./components/Trust";
 import {
   ConsoleAsk, ConsoleConnectors, ConsoleDocuments, ConsoleDrift, ConsoleKeys, ConsoleReceipts, ConsoleWebhooks,
-  loadStoredKey, resolveSession, signOut, SignIn, type Session,
+  loadStoredKey, resolveSession, signOut, type Session,
 } from "./components/Console";
+import { ConsoleTeam, SignIn, SignUp, Verify, WorkspaceSwitcher } from "./components/Account";
 import { Landing } from "./landing/Landing";
 
 export type Page =
   | "home"
-  | "ask" | "documents" | "receipts" | "drift" | "connectors" | "webhooks" | "keys"
+  | "signup" | "verify"
+  | "ask" | "documents" | "receipts" | "drift" | "connectors" | "webhooks" | "keys" | "team"
   | "playground" | "intelligence" | "ingestion"
   | "integrations" | "reference";
 
@@ -36,6 +38,7 @@ const GROUPS: Group[] = [
       { key: "connectors", label: "Connectors", icon: Plug },
       { key: "webhooks", label: "Webhooks", icon: Webhook },
       { key: "keys", label: "API keys", icon: KeyRound },
+      { key: "team", label: "Team", icon: Users },
     ],
   },
   {
@@ -55,13 +58,16 @@ const GROUPS: Group[] = [
   },
 ];
 
-const ALL_PAGES: Page[] = ["home", ...GROUPS.flatMap((g) => g.pages.map((p) => p.key))];
+const ALL_PAGES: Page[] = ["home", "signup", "verify", ...GROUPS.flatMap((g) => g.pages.map((p) => p.key))];
 const CONSOLE_PAGES = new Set(GROUPS[0].pages.map((p) => p.key));
 const SANDBOX_PAGES = new Set(GROUPS[1].pages.map((p) => p.key));
-const TITLES = Object.fromEntries(GROUPS.flatMap((g) => g.pages.map((p) => [p.key, `${g.title} · ${p.label}`])));
+const TITLES: Record<string, string> = {
+  ...Object.fromEntries(GROUPS.flatMap((g) => g.pages.map((p) => [p.key, `${g.title} · ${p.label}`]))),
+  signup: "Account · Create workspace", verify: "Account · Sign in",
+};
 
 function pageFromHash(): Page {
-  const h = window.location.hash.replace("#", "") as Page;
+  const h = window.location.hash.replace("#", "").split("?")[0] as Page;
   return ALL_PAGES.includes(h) ? h : "home";
 }
 
@@ -125,12 +131,15 @@ export default function App() {
           ))}
         </nav>
         <div className="app-sidebar-foot">
+          {session && <WorkspaceSwitcher session={session} onSession={setSession} />}
           {session ? (
             <div className="app-account">
               <div className="app-avatar">{(session.me.workspace.name ?? "W").slice(0, 1)}</div>
               <div className="min-w-0 flex-1">
                 <div className="truncate text-[13px] font-medium text-zinc-100">{session.me.workspace.name ?? session.me.workspace.slug}</div>
-                <div className="truncate text-[11.5px] text-zinc-500">{session.me.credential.kind.replace("_", " ")} · {session.me.workspace.plan}</div>
+                <div className="truncate text-[11.5px] text-zinc-500">
+                  {session.me.user ? `${session.me.user.email} · ${session.me.credential.role}` : session.me.credential.kind.replace("_", " ")} · {session.me.workspace.plan}
+                </div>
               </div>
               <button type="button" className="app-icon-btn" aria-label="Sign out" title="Sign out"
                 onClick={() => { signOut(); setSession(null); go("home"); }}>
@@ -138,7 +147,10 @@ export default function App() {
               </button>
             </div>
           ) : (
-            <button type="button" className="btn btn-primary w-full" onClick={() => go("ask")}>Sign in</button>
+            <div className="flex gap-2">
+              <button type="button" className="btn btn-primary flex-1" onClick={() => go("signup")}>Start free</button>
+              <button type="button" className="btn flex-1" onClick={() => go("ask")}>Sign in</button>
+            </div>
           )}
           <div className={cn("app-status", apiState)} role="status" title={API_BASE}>
             <span className="app-status-dot" />
@@ -178,7 +190,9 @@ export default function App() {
             </div>
           )}
           {inConsole && restoring && <div className="card"><div className="empty">Restoring your session…</div></div>}
-          {inConsole && !restoring && !session && <SignIn onSession={(s) => setSession(s)} />}
+          {inConsole && !restoring && !session && <SignIn go={go} onSession={(s) => setSession(s)} />}
+          {page === "signup" && <SignUp go={go} />}
+          {page === "verify" && <Verify go={go} onSession={setSession} />}
           {inConsole && session && (
             <>
               {page === "ask" && <ConsoleAsk session={session} />}
@@ -188,6 +202,7 @@ export default function App() {
               {page === "connectors" && <ConsoleConnectors session={session} />}
               {page === "webhooks" && <ConsoleWebhooks session={session} />}
               {page === "keys" && <ConsoleKeys session={session} />}
+              {page === "team" && <ConsoleTeam session={session} />}
             </>
           )}
           {page === "playground" && <Playground collections={collections} />}

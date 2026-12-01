@@ -276,7 +276,7 @@ export interface OpenAPISchema {
 }
 
 /** Everything the request inspector shows about one HTTP exchange. */
-export type Method = "GET" | "POST" | "DELETE";
+export type Method = "GET" | "POST" | "PATCH" | "DELETE";
 
 export interface Exchange<T> {
   method: Method;

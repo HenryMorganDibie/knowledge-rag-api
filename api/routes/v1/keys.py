@@ -33,8 +33,18 @@ async def whoami(principal: Principal = Depends(require("query")), db=Depends(ge
                       "retain_content": bool(tenant and tenant.retain_content)},
         "credential": {"kind": principal.kind, "scopes": sorted(principal.scopes),
                        "key_id": str(principal.key_id) if principal.key_id else None,
-                       "groups": list(principal.token_groups) if principal.kind == "user_token" else None},
+                       "groups": list(principal.token_groups) if principal.kind == "user_token" else None,
+                       "role": principal.role},
+        "user": await _user(db, principal),
     }
+
+
+async def _user(db, principal: Principal):
+    if principal.kind != "session" or principal.user_id is None:
+        return None
+    from core.models import User
+    u = await db.get(User, principal.user_id)
+    return {"id": str(u.id), "email": u.email, "name": u.name} if u else None
 
 
 @router.get("/keys")
@@ -81,7 +91,7 @@ async def create_user_token(body: UserTokenRequest, principal: Principal = Depen
     or an agent: the user's groups are sealed inside, so the holder cannot widen
     its own access by editing request bodies.
     """
-    if principal.kind not in ("api_key", "platform_admin"):
-        raise HTTPException(status_code=403, detail="Only server API keys can mint user tokens.")
+    if principal.kind not in ("api_key", "platform_admin") and not (principal.kind == "session" and principal.has("keys")):
+        raise HTTPException(status_code=403, detail="Only server API keys and workspace admins can mint user tokens.")
     token, exp = mint_user_token(principal.tenant_id, body.subject, body.groups, body.ttl_seconds)
     return {"token": token, "token_type": "Bearer", "expires_at": exp, "scopes": ["query"], "groups": body.groups}

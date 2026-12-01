@@ -7,7 +7,8 @@ import { VerificationBadge } from "./Trust";
 
 export interface Me {
   workspace: { id: string; slug: string | null; name: string | null; plan: string | null; retain_content: boolean };
-  credential: { kind: string; scopes: string[]; key_id: string | null; groups: string[] | null };
+  credential: { kind: string; scopes: string[]; key_id: string | null; groups: string[] | null; role?: string | null };
+  user?: { id: string; email: string; name: string | null } | null;
 }
 
 export interface Session {
@@ -25,7 +26,7 @@ export function loadStoredKey(): string | null {
   }
 }
 
-function storeKey(key: string | null) {
+export function storeKey(key: string | null) {
   try {
     if (key) sessionStorage.setItem(STORAGE_KEY, key);
     else sessionStorage.removeItem(STORAGE_KEY);
@@ -38,7 +39,7 @@ export async function resolveSession(key: string): Promise<Exchange<Me>> {
   return call<Me>("GET", "/v1/me", undefined, undefined, { auth: key });
 }
 
-function useApi(session: Session) {
+export function useApi(session: Session) {
   return useCallback(
     <T,>(method: Method, path: string, body?: unknown, form?: FormData) =>
       call<T>(method, path, body, undefined, { auth: session.key, form }),
@@ -47,7 +48,7 @@ function useApi(session: Session) {
 }
 
 /** Loads a GET endpoint and exposes a reload function. */
-function useResource<T>(session: Session, path: string | null) {
+export function useResource<T>(session: Session, path: string | null) {
   const api = useApi(session);
   const [ex, setEx] = useState<Exchange<T> | null>(null);
   const reload = useCallback(async () => {
@@ -57,61 +58,18 @@ function useResource<T>(session: Session, path: string | null) {
   return { ex, data: ex?.data ?? null, reload };
 }
 
-function NeedsScope({ session, scope, children }: { session: Session; scope: string; children: ReactNode }) {
+export function NeedsScope({ session, scope, children }: { session: Session; scope: string; children: ReactNode }) {
   if (session.me.credential.scopes.includes(scope)) return <>{children}</>;
   return (
     <div className="notice warn"><div>This credential lacks the <code>{scope}</code> scope. Sign in with a workspace key that has it.</div></div>
   );
 }
 
-function Head({ title, children }: { title: string; children: ReactNode }) {
+export function Head({ title, children }: { title: string; children: ReactNode }) {
   return <div className="page-head"><h1>{title}</h1><p>{children}</p></div>;
 }
 
-const when = (iso?: string | null) => (iso ? new Date(iso.endsWith("Z") ? iso : iso + "Z").toLocaleString() : "never");
-
-/* ------------------------------------------------------------------ sign in */
-
-export function SignIn({ onSession }: { onSession: (s: Session) => void }) {
-  const [key, setKey] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    const k = key.trim();
-    if (!k) return setError("Paste your workspace API key.");
-    setBusy(true);
-    const res = await resolveSession(k);
-    setBusy(false);
-    if (!res.ok || !res.data) return setError(res.error ?? "Sign-in failed.");
-    storeKey(k);
-    onSession({ key: k, me: res.data });
-  }
-
-  return (
-    <>
-      <Head title="Sign in to your workspace">
-        The console works on your organisation's own knowledge: your documents, your verified answers and receipts, and the
-        drift alerts for your policies. Sign in with a workspace API key (<code>prb_…</code>) or a user token.
-      </Head>
-      <form className="card" onSubmit={submit} style={{ maxWidth: 640 }}>
-        <label className="field">
-          Workspace API key
-          <input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder="prb_…" />
-        </label>
-        {error && <div className="field-error" role="alert" style={{ marginTop: 6 }}>{error}</div>}
-        <div className="row" style={{ marginTop: 12 }}>
-          <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
-        </div>
-        <p className="muted small" style={{ marginTop: 12 }}>
-          The key stays in this browser tab (session storage) and is sent only to your Probative API. Keys are issued when your
-          workspace is created and managed under <em>API keys</em>. No workspace yet? Try the sandbox first.
-        </p>
-      </form>
-    </>
-  );
-}
+export const when = (iso?: string | null) => (iso ? new Date(iso.endsWith("Z") ? iso : iso + "Z").toLocaleString() : "never");
 
 export function signOut() {
   storeKey(null);
@@ -652,7 +610,7 @@ export function ConsoleWebhooks({ session }: { session: Session }) {
 /* ------------------------------------------------------------------ keys */
 
 interface Key { id: string; name: string; prefix: string; scopes: string[]; last_used_at: string | null; revoked: boolean }
-const SCOPES = ["query", "ingest", "receipts", "drift", "webhooks", "connectors", "feedback", "debug", "keys", "billing"];
+const SCOPES = ["query", "ingest", "receipts", "drift", "webhooks", "connectors", "feedback", "debug", "keys", "billing", "members"];
 
 export function ConsoleKeys({ session }: { session: Session }) {
   const api = useApi(session);

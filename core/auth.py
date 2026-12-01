@@ -9,7 +9,11 @@ Three kinds of credential resolve to a Principal (tenant + scopes + identity):
 2. End-user token  (JWT, HS256, minted by POST /v1/auth/user-tokens)
    For browsers and agents acting for one person. Groups come from the signed
    token; anything in the request body is ignored. Scope is query-only.
-3. Platform admin key  SERVICE_API_KEY
+3. Console session  (JWT, HS256, issued after an emailed sign-in link)
+   A person signed in to a workspace. Scopes follow their role (owner, admin,
+   member) and are re-checked against the membership on every request, so
+   removing someone takes effect immediately.
+4. Platform admin key  SERVICE_API_KEY
    Operates the platform (tenants, keys, scheduler) and acts on the default
    tenant, so single-tenant deployments keep working unchanged.
 """
@@ -40,6 +44,7 @@ LEGACY_API_KEY_PREFIXES = ("wrt_",)
 ACCEPTED_KEY_PREFIXES = (API_KEY_PREFIX,) + LEGACY_API_KEY_PREFIXES
 TOKEN_ISSUER = "probative"
 TOKEN_AUDIENCE = "probative-api"
+SESSION_AUDIENCE = "probative-console"
 
 ALL_SCOPES: FrozenSet[str] = frozenset({
     "query",        # retrieve, ask, verify receipts
@@ -51,19 +56,28 @@ ALL_SCOPES: FrozenSet[str] = frozenset({
     "webhooks",
     "connectors",
     "keys",         # manage this tenant's API keys and mint user tokens
-    "billing",      # paid knowledge listings and payment ledger
+    "billing",      # subscription, usage, paid knowledge listings and payment ledger
+    "members",      # invite and remove people in the workspace
 })
 USER_TOKEN_SCOPES: FrozenSet[str] = frozenset({"query"})
+ROLES = ("owner", "admin", "member")
+ROLE_SCOPES = {
+    "owner": ALL_SCOPES,
+    "admin": ALL_SCOPES - {"billing"},
+    "member": frozenset({"query", "receipts", "drift", "feedback", "ingest"}),
+}
 
 
 @dataclass(frozen=True)
 class Principal:
     tenant_id: uuid.UUID
-    kind: str                                   # platform_admin | api_key | user_token | paid | anonymous
+    kind: str                                   # platform_admin | api_key | session | user_token | paid | anonymous
     scopes: FrozenSet[str]
     subject: Optional[str] = None               # end-user id for user tokens
     token_groups: Tuple[str, ...] = field(default_factory=tuple)
     key_id: Optional[uuid.UUID] = None
+    user_id: Optional[uuid.UUID] = None         # console sessions
+    role: Optional[str] = None
 
     @property
     def is_platform_admin(self) -> bool:
@@ -81,7 +95,7 @@ class Principal:
         """
         if self.kind in ("user_token", "paid"):
             return list(self.token_groups)
-        if self.kind in ("api_key", "platform_admin"):
+        if self.kind in ("api_key", "platform_admin", "session"):
             return list(requested or [])
         return []
 
@@ -182,6 +196,51 @@ def _user_token_principal(token: str) -> Principal:
                      subject=str(claims["sub"]), token_groups=tuple(groups))
 
 
+# --------------------------------------------------------------------------- console sessions
+
+def mint_session_token(user_id: uuid.UUID, tenant_id: uuid.UUID, role: str) -> Tuple[str, int]:
+    if settings.APP_ENV == "production" and settings.using_default_secret:
+        raise HTTPException(status_code=503, detail="SECRET_KEY must be set before sessions can be issued.")
+    now = int(time.time())
+    exp = now + settings.SESSION_TTL_SECONDS
+    claims = {"iss": TOKEN_ISSUER, "aud": SESSION_AUDIENCE, "sub": str(user_id), "tid": str(tenant_id),
+              "role": role, "iat": now, "exp": exp, "jti": uuid.uuid4().hex}
+    return jwt.encode(claims, _derive_key(b"console-session"), algorithm="HS256"), exp
+
+
+def _token_audience(token: str) -> Optional[str]:
+    try:
+        aud = jwt.decode(token, options={"verify_signature": False}).get("aud")
+    except jwt.PyJWTError:
+        return None
+    return aud if isinstance(aud, str) else None
+
+
+async def _session_principal(token: str) -> Principal:
+    try:
+        claims = jwt.decode(token, _derive_key(b"console-session"), algorithms=["HS256"],
+                            audience=SESSION_AUDIENCE, issuer=TOKEN_ISSUER,
+                            options={"require": ["exp", "sub", "tid", "aud", "iss"]})
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(status_code=401, detail="Session expired; sign in again.")
+    except jwt.PyJWTError:
+        raise HTTPException(status_code=401, detail="Invalid session.")
+    if not database_configured():
+        raise HTTPException(status_code=503, detail="Sessions need a database.")
+    from core.models import Membership, User
+    user_id, tenant_id = uuid.UUID(claims["sub"]), uuid.UUID(claims["tid"])
+    async with AsyncSessionLocal() as db:
+        row = (await db.execute(
+            select(Membership.role, User.is_active, Tenant.is_active)
+            .join(User, User.id == Membership.user_id).join(Tenant, Tenant.id == Membership.tenant_id)
+            .where(Membership.user_id == user_id, Membership.tenant_id == tenant_id))).first()
+    if row is None or not row[1] or not row[2]:
+        raise HTTPException(status_code=401, detail="You are no longer a member of this workspace.")
+    role = row[0]
+    return Principal(tenant_id=tenant_id, kind="session", scopes=ROLE_SCOPES.get(role, frozenset()),
+                     subject=str(user_id), user_id=user_id, role=role)
+
+
 # --------------------------------------------------------------------------- resolution
 
 def presented_credential(request: Request) -> str:
@@ -208,6 +267,8 @@ async def authenticate(request: Request) -> Optional[Principal]:
     if credential.startswith(ACCEPTED_KEY_PREFIXES):
         return await _api_key_principal(credential)
     if credential.count(".") == 2:
+        if _token_audience(credential) == SESSION_AUDIENCE:
+            return await _session_principal(credential)
         return _user_token_principal(credential)
     raise HTTPException(status_code=401, detail="Invalid credential.")
 

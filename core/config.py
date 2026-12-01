@@ -175,6 +175,15 @@ class Settings(BaseSettings):
     # Abuse limits (per client IP, per process)
     RATE_LIMIT_QUERY_PER_MINUTE: int = 30
     RATE_LIMIT_INGEST_PER_MINUTE: int = 10
+    RATE_LIMIT_AUTH_PER_MINUTE: int = 10
+
+    # --- Accounts: self-serve sign-up and email sign-in ---
+    SIGNUP_ENABLED: bool = True
+    APP_URL: str = "https://probative.vercel.app"     # where emailed links point
+    RESEND_API_KEY: str = ""                           # email provider; without it links are only logged
+    EMAIL_FROM: str = "Probative <onboarding@resend.dev>"
+    LOGIN_TOKEN_TTL_MINUTES: int = 20
+    SESSION_TTL_SECONDS: int = 12 * 3600
     RATE_LIMIT_STATUS_PER_MINUTE: int = 30
     MAX_REQUEST_BYTES: int = 32_768
     REQUEST_TIMEOUT_SECONDS: float = 30.0
