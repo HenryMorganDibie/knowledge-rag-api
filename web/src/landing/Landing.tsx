@@ -4,9 +4,10 @@ import { useState } from "react";
 import { API_BASE } from "../api";
 import { Logo, cn } from "../brand";
 import { Hero } from "./Hero";
-import { Bento, Developers, Faq, FinalCta, HowItWorks, Integrations, Pricing, Problem, Security } from "./Sections";
+import { Bento, Developers, Faq, FinalCta, HowItWorks, Integrations, Pricing, Problem, Provenance, Security } from "./Sections";
 
 const LINKS = [
+  ["Sources", "#sources"],
   ["Product", "#product"],
   ["How it works", "#how"],
   ["Developers", "#developers"],
@@ -14,7 +15,7 @@ const LINKS = [
   ["Pricing", "#pricing"],
 ];
 
-function Nav({ onTry, onConsole }: { onTry: () => void; onConsole: () => void }) {
+function Nav({ onTry, onConsole, onSignup }: { onTry: () => void; onConsole: () => void; onSignup: () => void }) {
   const { scrollY } = useScroll();
   const bg = useTransform(scrollY, [0, 80], ["rgba(7,8,10,0)", "rgba(7,8,10,0.72)"]);
   const border = useTransform(scrollY, [0, 80], ["rgba(255,255,255,0)", "rgba(255,255,255,0.07)"]);
@@ -32,8 +33,9 @@ function Nav({ onTry, onConsole }: { onTry: () => void; onConsole: () => void })
         </nav>
         <div className="ml-auto hidden items-center gap-2 md:flex">
           <button onClick={onTry} className="rounded-full px-3.5 py-1.5 text-[13.5px] text-zinc-300 hover:text-white">Sandbox</button>
-          <button onClick={onConsole} className="inline-flex items-center gap-1.5 rounded-full bg-zinc-50 px-4 py-1.5 text-[13.5px] font-medium text-zinc-950 hover:bg-white">
-            Sign in <ArrowRight className="h-3.5 w-3.5" />
+          <button onClick={onConsole} className="rounded-full px-3.5 py-1.5 text-[13.5px] text-zinc-300 hover:text-white">Sign in</button>
+          <button onClick={onSignup} className="inline-flex items-center gap-1.5 rounded-full bg-zinc-50 px-4 py-1.5 text-[13.5px] font-medium text-zinc-950 hover:bg-white">
+            Start free <ArrowRight className="h-3.5 w-3.5" />
           </button>
         </div>
         <button className="ml-auto rounded-md p-2 text-zinc-300 md:hidden" aria-label="Menu" onClick={() => setOpen(!open)}>
@@ -47,8 +49,8 @@ function Nav({ onTry, onConsole }: { onTry: () => void; onConsole: () => void })
               className="py-2 text-[15px] text-zinc-300">{label}</a>
           ))}
           <div className="mt-3 flex gap-2">
-            <button onClick={onTry} className="flex-1 rounded-full border border-white/12 py-2 text-[14px] text-zinc-100">Sandbox</button>
-            <button onClick={onConsole} className="flex-1 rounded-full bg-zinc-50 py-2 text-[14px] font-medium text-zinc-950">Sign in</button>
+            <button onClick={onConsole} className="flex-1 rounded-full border border-white/12 py-2 text-[14px] text-zinc-100">Sign in</button>
+            <button onClick={onSignup} className="flex-1 rounded-full bg-zinc-50 py-2 text-[14px] font-medium text-zinc-950">Start free</button>
           </div>
         </div>
       </div>
@@ -94,20 +96,22 @@ function Footer({ go }: { go: (p: string) => void }) {
 export function Landing({ go }: { go: (p: string) => void }) {
   const onTry = () => go("playground");
   const onConsole = () => go("ask");
+  const onSignup = () => go("signup");
   return (
     <div className="min-h-screen bg-ink-950 font-sans text-zinc-100">
-      <Nav onTry={onTry} onConsole={onConsole} />
+      <Nav onTry={onTry} onConsole={onConsole} onSignup={onSignup} />
       <main>
-        <Hero onTry={onTry} onConsole={onConsole} />
+        <Hero onTry={onTry} onSignup={onSignup} />
         <Integrations />
         <Problem />
+        <Provenance />
         <Bento />
         <HowItWorks />
         <Developers apiBase={API_BASE} />
         <Security />
-        <Pricing onTry={onTry} onConsole={onConsole} />
+        <Pricing onSignup={onSignup} />
         <Faq />
-        <FinalCta onTry={onTry} onConsole={onConsole} />
+        <FinalCta onTry={onTry} onSignup={onSignup} />
       </main>
       <Footer go={go} />
     </div>

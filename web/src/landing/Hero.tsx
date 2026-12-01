@@ -133,7 +133,7 @@ export function ProofCard() {
   );
 }
 
-export function Hero({ onTry, onConsole }: { onTry: () => void; onConsole: () => void }) {
+export function Hero({ onTry, onSignup }: { onTry: () => void; onSignup: () => void }) {
   return (
     <section className="relative overflow-hidden pb-24 pt-32 sm:pt-40">
       <div className="pointer-events-none absolute inset-0 bg-grid mask-fade-b" />
@@ -141,40 +141,41 @@ export function Hero({ onTry, onConsole }: { onTry: () => void; onConsole: () =>
 
       <div className="relative mx-auto grid max-w-6xl items-center gap-16 px-6 lg:grid-cols-[1.05fr_1fr]">
         <div>
-          <motion.a href="#drift" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
+          <motion.a href="#sources" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
             className="group inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] py-1 pl-1 pr-3 text-[12.5px] text-zinc-300 hover:border-white/20">
             <span className="rounded-full bg-proof-400/15 px-2 py-0.5 font-medium text-proof-300">New</span>
-            Drift alerts when a policy change invalidates an answer
+            Records and live web sources, reconciled by authority
             <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
           </motion.a>
 
           <motion.h1 initial={{ opacity: 0, y: 12, filter: "blur(6px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
             transition={{ duration: 0.6, delay: 0.05 }}
             className="mt-6 text-[44px] font-semibold leading-[1.04] tracking-[-0.035em] sm:text-[64px]">
-            <span className="text-gradient">Answers your auditors</span>{" "}
-            <span className="text-proof-gradient">can verify.</span>
+            <span className="text-gradient">The provenance layer</span>{" "}
+            <span className="text-proof-gradient">for AI answers.</span>
           </motion.h1>
 
           <motion.p initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.15 }}
             className="mt-6 max-w-xl text-[17px] leading-relaxed text-zinc-400">
-            Probative answers questions from your own policies and procedures, checks every sentence against the passage it
-            cites, signs a receipt for each answer, and tells you the moment a policy change makes an answer wrong.
+            Probative ingests documents, structured records and live web sources, reconciles them when they disagree, and
+            returns answers in which every sentence is verified against its source and signed into a receipt. When a source
+            changes, you know exactly which answers it broke.
           </motion.p>
 
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.25 }}
             className="mt-9 flex flex-wrap items-center gap-3">
-            <button onClick={onTry}
+            <button onClick={onSignup}
               className="group inline-flex items-center gap-2 rounded-full bg-zinc-50 px-5 py-2.5 text-[14px] font-medium text-zinc-950 shadow-[0_0_0_1px_rgba(255,255,255,0.1),0_8px_30px_-8px_rgba(74,222,158,0.5)] transition hover:bg-white">
-              <Play className="h-3.5 w-3.5 fill-current" /> Try it live, no signup
+              Start free <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
             </button>
-            <button onClick={onConsole}
+            <button onClick={onTry}
               className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.03] px-5 py-2.5 text-[14px] font-medium text-zinc-100 transition hover:bg-white/[0.07]">
-              Open console <ArrowRight className="h-4 w-4" />
+              <Play className="h-3.5 w-3.5 fill-current" /> Try the sandbox
             </button>
           </motion.div>
 
           <div className="mt-10 flex flex-wrap gap-x-6 gap-y-2 text-[12.5px] text-zinc-500">
-            {["Every sentence cited", "Numbers checked against source", "Signed, verifiable receipts", "Tenant-isolated by design"].map((t) => (
+            {["Documents, records and live web", "Conflicts resolved by authority", "Every sentence verified", "Signed, verifiable receipts"].map((t) => (
               <span key={t} className="inline-flex items-center gap-1.5">
                 <span className="h-1 w-1 rounded-full bg-proof-400" /> {t}
               </span>

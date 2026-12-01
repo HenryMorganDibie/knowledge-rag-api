@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { type Exchange } from "../api";
 import { ErrorNotice } from "./common";
-import { Head, NeedsScope, useApi, useResource, when, type Session } from "./Console";
+import { Head, NeedsScope, useApi, useResource, type Session } from "./Console";
 
 interface Plan {
   key: string; name: string; monthly_price_usd: number | null; included_answers: number | null;
@@ -77,7 +77,7 @@ export function ConsoleBilling({ session }: { session: Session }) {
               <div className="muted small" style={{ marginTop: 6 }}>
                 {d.usage.hard_cap ? "Answers pause at the allowance." :
                   d.usage.overage_answers ? `${d.usage.overage_answers.toLocaleString()} over, est. $${d.usage.estimated_overage_usd}.` : "Within allowance."}
-                {" "}Resets {when(d.period.end)}.
+                {" "}Resets {new Date(d.period.end).toLocaleDateString()}.
               </div>
             </div>
             <div className="card">
@@ -96,7 +96,7 @@ export function ConsoleBilling({ session }: { session: Session }) {
                 <ul className="small plan-list">
                   <li>{fmt(p.included_answers)} verified answers{p.included_answers ? " / month" : ""}</li>
                   {p.overage_usd !== null && <li>${p.overage_usd} per answer beyond that</li>}
-                  <li>{fmt(p.connectors)} connectors, {fmt(p.members)} members</li>
+                  <li>{fmt(p.connectors).toLowerCase()} connectors, {fmt(p.members).toLowerCase()} members</li>
                 </ul>
                 <div className="row" style={{ marginTop: 12 }}>
                   {p.self_serve ? (

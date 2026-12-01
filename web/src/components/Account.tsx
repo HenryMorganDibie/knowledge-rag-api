@@ -25,12 +25,14 @@ async function startSession(token: string): Promise<Session | null> {
   return { key: token, me: me.data };
 }
 
-function LinkNotice({ sent, email }: { sent: LinkSent; email: string }) {
+function LinkNotice({ sent, email, invite }: { sent: LinkSent; email: string; invite?: boolean }) {
   return (
     <div className="notice" role="status" style={{ marginTop: 12 }}>
       <div>
-        <strong>Check your inbox.</strong> If <code>{email}</code> can sign in, a link is on its way. It works once and
-        expires in {sent.expires_in_minutes} minutes.
+        {invite
+          ? <><strong>Invitation sent</strong> to <code>{email}</code>.</>
+          : <><strong>Check your inbox.</strong> If <code>{email}</code> can sign in, a link is on its way.</>}
+        {" "}It works once and expires in {sent.expires_in_minutes} minutes.
         {sent.dev_link && (
           <div style={{ marginTop: 8 }}>
             Development build without an email provider: <a href={sent.dev_link}>open the link directly</a>.
@@ -198,8 +200,10 @@ export function Verify({ onSession, go }: { onSession: (s: Session) => void; go:
       <div className="card" style={{ maxWidth: 720 }}>
         <div className="notice warn"><div><strong>Copy this key now.</strong> Only its hash is stored; it cannot be shown again. You can create more under API keys.</div></div>
         <CodeBlock code={r.api_key!.api_key} label="API key" />
-        <CodeBlock label="Ask your first question" code={`curl -X POST ${API_BASE}/v1/ask \\
-  -H "Authorization: Bearer ${r.api_key!.api_key}" \\
+        <CodeBlock label="Ask your first question" code={`export PROBATIVE_KEY=${r.api_key!.api_key}
+
+curl -X POST ${API_BASE}/v1/ask \\
+  -H "Authorization: Bearer $PROBATIVE_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{"query": "How long do we keep customer records?"}'`} />
         <div className="row" style={{ marginTop: 12 }}>
@@ -269,7 +273,7 @@ export function ConsoleTeam({ session }: { session: Session }) {
         </div>
         <div className="row" style={{ marginTop: 12 }}><button type="submit" className="btn btn-primary" disabled={!email}>Send invitation</button></div>
         {invite && !invite.ok && <ErrorNotice message={invite.error ?? "Could not invite."} />}
-        {invite?.data && <LinkNotice sent={invite.data} email="the invitee" />}
+        {invite?.data && <LinkNotice sent={invite.data} invite email={(invite.data as LinkSent & { email?: string }).email ?? ""} />}
       </form>
       <section className="card">
         {error && <ErrorNotice message={error} />}

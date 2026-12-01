@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  ArrowRight, Bot, Check, ChevronDown, Copy, FileSearch, Fingerprint, GitBranch, KeyRound, Layers, Link2, Lock,
-  Plug, Radar, ScanSearch, ShieldCheck, Split, TriangleAlert, X,
+  ArrowRight, Bot, Check, ChevronDown, Copy, Database, FileSearch, FileText, Fingerprint, GitBranch, Globe, KeyRound,
+  Layers, Link2, Lock, Plug, Radar, Scale, ScanSearch, ShieldCheck, Split, TriangleAlert, X,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { cn } from "../brand";
@@ -47,13 +47,13 @@ function Card({ children, className }: { children: ReactNode; className?: string
 
 /* ------------------------------------------------------------------ integrations */
 
-const SOURCES = ["SharePoint", "Confluence", "Google Drive", "Box", "Notion", "Canvas LMS", "iManage", "NetDocuments",
-  "Document360", "Federal Register", "RSS feeds", "PDF", "Word", "Markdown"];
+const SOURCES = ["SharePoint", "Confluence", "Google Drive", "Box", "Notion", "Your CRM", "Policy registers", "Live web pages",
+  "Canvas LMS", "iManage", "NetDocuments", "Document360", "Federal Register", "RSS feeds", "PDF", "Word", "Markdown"];
 
 export function Integrations() {
   return (
     <section className="border-y border-white/[0.06] bg-white/[0.012] py-8">
-      <p className="mb-5 text-center text-[12.5px] text-zinc-500">Connects to where your policies already live</p>
+      <p className="mb-5 text-center text-[12.5px] text-zinc-500">Ingests from wherever your knowledge already lives</p>
       <div className="mask-fade-x overflow-hidden">
         <div className="flex w-max animate-marquee gap-12 pr-12">
           {[...SOURCES, ...SOURCES].map((s, i) => (
@@ -76,7 +76,7 @@ export function Problem() {
   return (
     <section className="mx-auto max-w-6xl px-6 py-28">
       <SectionHead eyebrow="The problem" title={<>AI answers are easy.<br />Defensible answers are not.</>}
-        sub="Regulated teams already use AI for policy questions. What stops real adoption isn’t fluency. It’s evidence." />
+        sub="Teams already put AI in front of customers and agents. What stops real adoption isn’t fluency. It’s evidence." />
       <div className="mt-14 grid gap-4 md:grid-cols-3">
         {items.map((it, i) => (
           <Reveal key={it.title} delay={i * 0.08}>
@@ -163,6 +163,72 @@ function Conflict() {
   );
 }
 
+/* ------------------------------------------------------------------ provenance */
+
+const KINDS = [
+  { icon: FileText, name: "Documents", body: "PDF, Word, HTML and Markdown, with page and section locators.", tag: "upload · api" },
+  { icon: Database, name: "Structured records", body: "Rows from a CRM, register or fee schedule. Citations name the exact fields.", tag: "POST /records" },
+  { icon: Globe, name: "Live web sources", body: "Regulator and vendor pages fetched on demand and snapshotted with HTTP provenance.", tag: "refresh · TTL" },
+  { icon: Plug, name: "Connectors", body: "SharePoint, Confluence, Drive, Box, Notion and more, synced on a schedule.", tag: "11 systems" },
+];
+
+export function Provenance() {
+  return (
+    <section id="sources" className="mx-auto max-w-6xl scroll-mt-24 px-6 py-28">
+      <SectionHead eyebrow="Multi-source provenance" title={<>Not just your documents.<br />Every source, one chain of evidence.</>}
+        sub="Register each source with its authority, jurisdiction and licence. Probative keeps where every passage came from, how it was fetched and which version it was, and settles disagreements between sources before an answer is written." />
+      <div className="mt-14 grid gap-4 lg:grid-cols-[1fr_1.1fr] [&>*]:min-w-0">
+        <div className="grid gap-3 sm:grid-cols-2">
+          {KINDS.map((k, i) => (
+            <Reveal key={k.name} delay={i * 0.06}>
+              <Card className="h-full">
+                <div className="flex items-center justify-between gap-2">
+                  <k.icon className="h-5 w-5 text-proof-300" />
+                  <span className="rounded-full border border-white/10 px-2 py-0.5 font-mono text-[10.5px] text-zinc-500">{k.tag}</span>
+                </div>
+                <h3 className="mt-4 text-[16px] font-medium text-zinc-100">{k.name}</h3>
+                <p className="mt-1.5 text-[14px] leading-relaxed text-zinc-400">{k.body}</p>
+              </Card>
+            </Reveal>
+          ))}
+        </div>
+        <Reveal delay={0.1}>
+          <Card className="h-full">
+            <div className="flex items-center gap-2 text-[13px] text-proof-300"><Scale className="h-4 w-4" /> Reconciliation</div>
+            <h3 className="mt-3 text-[20px] font-medium tracking-tight text-zinc-50">When sources disagree, precedence decides, and the receipt says why</h3>
+            <div className="mt-5 space-y-2.5">
+              <div className="rounded-xl border border-proof-400/25 bg-proof-400/[0.06] p-3.5">
+                <div className="flex flex-wrap items-center gap-2 text-[12px]">
+                  <span className="font-medium text-zinc-100">Money Laundering Regulations</span>
+                  <span className="rounded-full bg-proof-400/15 px-2 py-0.5 text-proof-300">regulator · authority 90</span>
+                </div>
+                <p className="mt-1.5 text-[13.5px] text-zinc-300">Records must be retained for <b className="text-zinc-50">5 years</b> after the relationship ends.</p>
+                <div className="mt-2 flex items-center gap-1.5 text-[12px] text-proof-300"><Check className="h-3.5 w-3.5" /> used as evidence</div>
+              </div>
+              <div className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-3.5 opacity-80">
+                <div className="flex flex-wrap items-center gap-2 text-[12px]">
+                  <span className="font-medium text-zinc-300 line-through decoration-zinc-600">KYC Manual (2019)</span>
+                  <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-zinc-400">internal · authority 40</span>
+                </div>
+                <p className="mt-1.5 text-[13.5px] text-zinc-400">Records must be retained for <b>7 years</b> after the relationship ends.</p>
+                <div className="mt-2 flex items-center gap-1.5 text-[12px] text-amber-300/90"><X className="h-3.5 w-3.5" /> set aside · rule: authority</div>
+              </div>
+            </div>
+            <div className="mt-5 grid grid-cols-4 gap-2 font-mono text-[10.5px] text-zinc-500">
+              {["supersedes", "authority", "effective date", "recency"].map((r, i) => (
+                <div key={r} className="rounded-lg border border-white/[0.07] px-2 py-1.5 text-center"><span className="text-zinc-600">{i + 1}.</span> {r}</div>
+              ))}
+            </div>
+            <p className="mt-4 text-[13px] text-zinc-500">Ask “as of” a date to answer from what was in effect then. Unresolvable conflicts are reported, never guessed.</p>
+          </Card>
+        </Reveal>
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ bento */
+
 export function Bento() {
   return (
     <section id="product" className="mx-auto max-w-6xl scroll-mt-24 px-6 py-28">
@@ -201,9 +267,9 @@ export function Bento() {
           </Card>
         </Reveal>
         {[
-          { icon: Bot, title: "Agents via MCP", body: "AI agents query policy knowledge with one employee’s permissions, and nothing more." },
-          { icon: Lock, title: "Isolated by design", body: "Row-level security per tenant. Access control fails closed." },
-          { icon: Plug, title: "11 connectors", body: "SharePoint, Confluence, Drive, Box, Notion, Canvas, iManage, NetDocuments and more." },
+          { icon: Bot, title: "Agents via MCP", body: "AI agents query knowledge with one person’s permissions, and nothing more." },
+          { icon: Link2, title: "Lineage API", body: "Trace any cited passage back through its revision and fetch to the upstream system." },
+          { icon: Lock, title: "Isolated by design", body: "Row-level security per workspace. Access control fails closed." },
         ].map((f, i) => (
           <Reveal key={f.title} className="md:col-span-2" delay={i * 0.06}>
             <Card className="h-full">
@@ -222,14 +288,14 @@ export function Bento() {
 
 export function HowItWorks() {
   const steps = [
-    { icon: Link2, title: "Connect your sources", body: "Upload files or connect SharePoint, Confluence, Drive and more. Headings, tables and page numbers are preserved." },
+    { icon: Link2, title: "Register your sources", body: "Files, records from your systems, live web pages and connectors, each with an authority rank, jurisdiction and licence." },
     { icon: FileSearch, title: "Ask from anywhere", body: "The console, your own apps through the API, or AI agents through MCP. Every caller sees only what they’re allowed to." },
-    { icon: ShieldCheck, title: "Verify and sign", body: "Each claim is checked against its citation, then a receipt pins the exact document revisions the answer relied on." },
+    { icon: ShieldCheck, title: "Reconcile, verify, sign", body: "Conflicting sources are settled by precedence, each claim is checked against its citation, and a receipt pins the exact revisions used." },
     { icon: Radar, title: "Watch for drift", body: "When a cited passage changes, the affected answers are flagged and a signed webhook tells your systems." },
   ];
   return (
     <section id="how" className="mx-auto max-w-6xl scroll-mt-24 px-6 py-28">
-      <SectionHead eyebrow="How it works" title="From policy library to provable answers in four steps" />
+      <SectionHead eyebrow="How it works" title="From scattered sources to provable answers in four steps" />
       <div className="relative mt-16">
         <div className="absolute left-[19px] top-2 bottom-2 w-px overflow-hidden bg-white/[0.07] md:left-0 md:right-0 md:top-[19px] md:bottom-auto md:h-px md:w-auto">
           <div className="absolute h-24 w-px animate-beam bg-gradient-to-b from-transparent via-proof-400 to-transparent md:hidden" />
@@ -271,6 +337,15 @@ const probative = new Probative({ baseUrl, apiKey });
 const answer = await probative.ask("When must a SAR be filed?");
 
 await verifyReceiptOffline(answer.receipt, await probative.publicKeys()); // true`,
+  records: `# Push rows from a system of record: no documents needed
+client.create_source("fee-schedule", "Fee schedule", kind="records", authority=70)
+client.push_records("fee-schedule", [
+    {"id": "wire-intl", "title": "International wire fee",
+     "fields": {"fee": "25 USD", "waived_for": "Premier accounts"}},
+])
+
+answer = client.ask("What does an international wire cost?")
+answer["citations"][0]["record"]   # {"record_id": "wire-intl", "matched_fields": ["fee"], ...}`,
   mcp: `{
   "mcpServers": {
     "probative": {
@@ -309,7 +384,7 @@ export function Developers({ apiBase }: { apiBase: string }) {
               {(Object.keys(SNIPPETS) as (keyof typeof SNIPPETS)[]).map((k) => (
                 <button key={k} onClick={() => setTab(k)}
                   className={cn("rounded-md px-3 py-1.5 font-mono text-[12px] transition-colors", tab === k ? "bg-white/[0.08] text-zinc-100" : "text-zinc-500 hover:text-zinc-300")}>
-                  {k === "typescript" ? "TypeScript" : k === "mcp" ? "MCP" : k === "curl" ? "cURL" : "Python"}
+                  {k === "typescript" ? "TypeScript" : k === "mcp" ? "MCP" : k === "curl" ? "cURL" : k === "records" ? "Records" : "Python"}
                 </button>
               ))}
               <button aria-label="Copy code" onClick={() => { void navigator.clipboard?.writeText(code); setCopied(true); setTimeout(() => setCopied(false), 1400); }}
@@ -360,34 +435,35 @@ export function Security() {
 
 /* ------------------------------------------------------------------ pricing */
 
-export function Pricing({ onTry, onConsole }: { onTry: () => void; onConsole: () => void }) {
+export function Pricing({ onSignup }: { onSignup: () => void }) {
   const plans = [
-    { name: "Developer", price: "Free", note: "to start", cta: "Try the sandbox", action: onTry, features: ["1,000 verified answers / month", "API, SDKs and MCP", "Signed receipts", "Extractive or bring-your-own model"] },
-    { name: "Business", price: "Usage-based", note: "platform fee + per answer", cta: "Open console", action: onConsole, featured: true, features: ["Everything in Developer", "Drift alerts and webhooks", "Connectors and scheduled sync", "Contradiction scans and coverage gaps"] },
-    { name: "Enterprise", price: "Custom", note: "annual", cta: "Talk to us", action: onConsole, features: ["SSO and audit packages", "Your cloud or VPC deployment", "Data residency", "Receipt anchoring on Solana"] },
+    { name: "Developer", price: "Free", note: "no card required", cta: "Start free", features: ["1,000 verified answers / month", "Every source type, 1 connector", "Signed receipts and lineage", "API, SDKs and MCP"] },
+    { name: "Team", price: "$299", note: "per month", cta: "Start free, upgrade anytime", featured: true, features: ["10,000 verified answers included", "$0.02 per answer after that", "5 connectors, 25 members", "Drift webhooks"] },
+    { name: "Business", price: "$1,500", note: "per month", cta: "Start free, upgrade anytime", features: ["100,000 verified answers included", "$0.01 per answer after that", "Unlimited connectors and members", "On-chain receipt anchoring"] },
+    { name: "Enterprise", price: "From $40k", note: "per year", cta: "Start with a pilot", features: ["Private or VPC deployment", "Custom connectors and SLAs", "Data residency", "Security review support"] },
   ];
   return (
     <section id="pricing" className="mx-auto max-w-6xl scroll-mt-24 px-6 py-28">
       <SectionHead eyebrow="Pricing" title="Pay for verified answers, not seats" center
-        sub="Abstentions are free: if Probative can’t prove it, you aren’t charged for it." />
-      <div className="mt-14 grid gap-4 lg:grid-cols-3">
+        sub="Abstentions, retrieval, ingestion and receipt checks are free: if Probative can’t prove it, you aren’t charged for it." />
+      <div className="mt-14 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {plans.map((p, i) => (
-          <Reveal key={p.name} delay={i * 0.08}>
-            <div className={cn("border-gradient relative flex h-full flex-col rounded-2xl p-7",
+          <Reveal key={p.name} delay={i * 0.06}>
+            <div className={cn("border-gradient relative flex h-full flex-col rounded-2xl p-6",
               p.featured ? "bg-gradient-to-b from-proof-400/[0.09] to-white/[0.01] shadow-glow" : "bg-white/[0.02]")}>
               {p.featured && <span className="absolute right-5 top-5 rounded-full bg-proof-400/15 px-2.5 py-1 text-[11px] font-medium text-proof-300">Most teams</span>}
               <div className="text-[14px] font-medium text-zinc-300">{p.name}</div>
-              <div className="mt-4 text-[34px] font-semibold tracking-tight text-zinc-50">{p.price}</div>
+              <div className="mt-4 text-[32px] font-semibold tracking-tight text-zinc-50">{p.price}</div>
               <div className="text-[13px] text-zinc-500">{p.note}</div>
-              <ul className="mt-7 flex-1 space-y-3">
+              <ul className="mt-6 flex-1 space-y-3">
                 {p.features.map((f) => (
-                  <li key={f} className="flex items-start gap-2.5 text-[14px] text-zinc-300">
+                  <li key={f} className="flex items-start gap-2.5 text-[13.5px] text-zinc-300">
                     <Check className="mt-0.5 h-4 w-4 shrink-0 text-proof-400" /> {f}
                   </li>
                 ))}
               </ul>
-              <button onClick={p.action}
-                className={cn("mt-8 rounded-full px-4 py-2.5 text-[14px] font-medium transition",
+              <button onClick={onSignup}
+                className={cn("mt-8 rounded-full px-4 py-2.5 text-[13.5px] font-medium transition",
                   p.featured ? "bg-zinc-50 text-zinc-950 hover:bg-white" : "border border-white/12 text-zinc-100 hover:bg-white/[0.06]")}>
                 {p.cta}
               </button>
@@ -402,7 +478,9 @@ export function Pricing({ onTry, onConsole }: { onTry: () => void; onConsole: ()
 /* ------------------------------------------------------------------ faq */
 
 const FAQ: [string, string][] = [
-  ["How is this different from a chatbot over our documents?", "A chatbot gives you fluent text. Probative gives you evidence: every sentence is tied to a specific passage of a specific document revision, checked, and signed. When that passage changes, you find out."],
+  ["How is this different from a chatbot over our documents?", "A chatbot gives you fluent text. Probative gives you evidence: every sentence is tied to a specific passage of a specific source revision, checked, and signed. When that passage changes, you find out."],
+  ["Does my knowledge have to be documents?", "No. Push structured records straight from your systems (each field becomes citable), register public web pages that Probative fetches and snapshots, connect SharePoint or Confluence, or upload files. All of them share one provenance chain."],
+  ["What happens when two sources disagree?", "Probative detects conflicting statements and applies a fixed precedence: an explicit supersedes link, then source authority, then effective date, then recency. The losing passage is set aside before the answer is written, and the receipt records which rule decided. Ties are reported, not guessed."],
   ["What happens when the knowledge base doesn’t contain the answer?", "Probative abstains instead of guessing, and records the abstention on a receipt. Repeated unanswered questions show up as coverage gaps so you know what to document next."],
   ["Which models do you use?", "Your choice of OpenAI, Anthropic or Google Gemini, or a fully offline extractive mode that quotes your documents verbatim. If a model is unavailable, answers fall back to extractive mode rather than failing."],
   ["Can AI agents use it safely?", "Yes. Agents connect over MCP with a short-lived user token, so they see exactly what that person may see and every answer they get is verified and receipted like any other."],
@@ -439,7 +517,7 @@ export function Faq() {
 
 /* ------------------------------------------------------------------ cta + footer */
 
-export function FinalCta({ onTry, onConsole }: { onTry: () => void; onConsole: () => void }) {
+export function FinalCta({ onTry, onSignup }: { onTry: () => void; onSignup: () => void }) {
   return (
     <section className="px-6 pb-28">
       <Reveal>
@@ -449,13 +527,13 @@ export function FinalCta({ onTry, onConsole }: { onTry: () => void; onConsole: (
           <h2 className="relative text-[34px] font-semibold leading-tight tracking-[-0.03em] text-gradient sm:text-[46px]">
             Stop hoping your answers are right.<br className="hidden sm:block" /> Prove it.
           </h2>
-          <p className="relative mx-auto mt-5 max-w-xl text-[16px] text-zinc-400">Ask the sample compliance library in the sandbox right now. No signup, no credit card.</p>
+          <p className="relative mx-auto mt-5 max-w-xl text-[16px] text-zinc-400">Create a workspace in a minute and get 1,000 verified answers a month free. Or try the sandbox first, no signup.</p>
           <div className="relative mt-9 flex flex-wrap justify-center gap-3">
-            <button onClick={onTry} className="inline-flex items-center gap-2 rounded-full bg-zinc-50 px-6 py-3 text-[14px] font-medium text-zinc-950 hover:bg-white">
-              Try it live <ArrowRight className="h-4 w-4" />
+            <button onClick={onSignup} className="inline-flex items-center gap-2 rounded-full bg-zinc-50 px-6 py-3 text-[14px] font-medium text-zinc-950 hover:bg-white">
+              Start free <ArrowRight className="h-4 w-4" />
             </button>
-            <button onClick={onConsole} className="rounded-full border border-white/12 px-6 py-3 text-[14px] font-medium text-zinc-100 hover:bg-white/[0.06]">
-              Sign in to your workspace
+            <button onClick={onTry} className="rounded-full border border-white/12 px-6 py-3 text-[14px] font-medium text-zinc-100 hover:bg-white/[0.06]">
+              Try the sandbox
             </button>
           </div>
         </div>

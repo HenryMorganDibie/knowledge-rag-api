@@ -1,11 +1,15 @@
 # Probative
 
-**Answers you can audit.** Probative is a knowledge intelligence API for compliance teams. It answers questions from an
-organisation's own policies, procedures and regulatory material, verifies every sentence against the passage it cites,
-issues a signed receipt that pins the exact document revisions used, and flags past answers the moment a cited policy changes.
+**The provenance layer for AI answers.** Probative ingests, indexes, retrieves, reconciles and verifies knowledge from
+many kinds of source (uploaded documents, structured records pushed from systems of record, live web pages fetched and
+snapshotted on demand, and connected systems such as SharePoint or Confluence) while preserving where every passage came
+from. Answers carry a verified citation on every sentence and a signed receipt that pins the exact source revisions used;
+when two sources disagree, a fixed precedence decides and the receipt records why; when a source changes, the answers it
+broke are flagged.
 
 Built for regulated organisations first (fintechs, insurers, payment institutions), and the same engine serves law firms
-(matter-scoped knowledge, iManage and NetDocuments) and schools (handbooks, accreditation evidence, Canvas).
+(matter-scoped knowledge, iManage and NetDocuments), schools (handbooks, accreditation evidence, Canvas) and any team
+putting AI answers in front of customers or agents.
 
 ---
 
@@ -17,6 +21,8 @@ Built for regulated organisations first (fintechs, insurers, payment institution
 | When evidence is missing | Answers anyway | **Abstains**, and receipts the abstention |
 | Audit trail | Logs, maybe | **Ed25519-signed receipt** per answer: query and answer hashes, verdicts, caller, ACL groups, and the content hash of every cited passage, verifiable offline |
 | Documents change | Old answers silently go out of date | **Drift detection** per passage: only answers whose cited passage changed are marked stale, with a signed webhook |
+| Where knowledge comes from | Files you upload | **Any source**: documents, structured records (field-level citations), live web pages, connectors; each registered with authority, jurisdiction and licence |
+| Sources disagree | Both get cited | **Reconciliation** by precedence (supersedes, authority, effective date, recency); the losing passage is set aside and the rule is signed into the receipt |
 | Conflicting policies | Invisible | **Contradiction detection** across documents (numbers, deadlines, negation) |
 | Agents | Raw API keys | **MCP server**; agents act with end-user tokens and see only what that user may see |
 | Independent proof | None | Receipts batched into Merkle roots and **anchored on Solana** |
@@ -26,7 +32,7 @@ Built for regulated organisations first (fintechs, insurers, payment institution
 
 | Surface | For | Where |
 |---|---|---|
-| **Console** | Compliance teams: ask, upload and revise documents, audit receipts, act on drift, manage connectors, webhooks and keys | web app, sign in with a workspace key |
+| **Console** | Compliance teams: ask, upload and revise documents, audit receipts, act on drift, manage connectors, webhooks, keys, team and billing | web app, sign in by email link or with a workspace key |
 | **API** | Your systems: support tools, intranets, GRC platforms | `/v1/*`, Swagger at `/docs` |
 | **MCP** | AI agents acting for a specific employee | `POST /mcp` |
 | **SDKs** | Developers (Python, TypeScript), including offline receipt verification | `sdk/` |
@@ -37,11 +43,15 @@ Built for regulated organisations first (fintechs, insurers, payment institution
 | Web app (landing, console and sandbox) | https://probative.vercel.app |
 | API, Swagger UI, ReDoc | https://probative-api.vercel.app · `/docs` · `/redoc` |
 
-New workspaces are created by the platform operator with `POST /v1/admin/tenants`; the response carries the
-workspace's first API key, which signs in to the console. In the sandbox, ask *"How quickly do we acknowledge a
+Anyone can create a workspace from the website (**Start free**): an emailed link creates the workspace on the free
+Developer plan and shows its first API key once. People sign in to the console by email link; servers and agents use
+API keys (`prb_...`) or short-lived user tokens. The platform operator can also create workspaces with
+`POST /v1/admin/tenants`. In the sandbox, ask *"How quickly do we acknowledge a
 complaint?"*, open **Verification & receipt**, then **Simulate a policy change** to watch the receipt go stale.
 
-![Probative landing page: answers your auditors can verify](docs/images/probative-landing-hero.png)
+![Probative landing page: the provenance layer for AI answers](docs/images/probative-landing-hero.png)
+
+![Multi-source provenance and reconciliation](docs/images/probative-landing-sources.png)
 
 ![The product: claim verification, signed receipts, drift detection, contradiction scans](docs/images/probative-landing-features.png)
 
@@ -110,7 +120,10 @@ Full contracts at `/docs`. Authentication: `X-API-Key: prb_...` or `Authorizatio
 
 | Area | Endpoints | Scope |
 |---|---|---|
-| Answers | `POST /v1/ask`, `POST /v1/retrieve` | query |
+| Answers | `POST /v1/ask`, `POST /v1/retrieve` (filters: `sources`, `as_of`; ask also `reconcile`, `refresh_live`) | query |
+| Sources and provenance | `POST/GET /v1/sources`, `GET/PATCH /v1/sources/{key}`, `GET /v1/sources/{key}/documents`, `POST /v1/sources/{key}/records`, `POST /v1/sources/{key}/refresh`, `GET /v1/receipts/{id}/lineage`, `GET /v1/evidence/{chunk_id}` | ingest / receipts / query |
+| Accounts and team | public: `POST /v1/signup`, `POST /v1/auth/magic-link`, `POST /v1/auth/verify`; `GET /v1/auth/session`, `POST /v1/auth/switch`, `GET /v1/members`, `POST /v1/members/invite`, `PATCH/DELETE /v1/members/{user_id}` | members |
+| Billing | public: `GET /v1/plans`, `POST /v1/billing/webhook` (Stripe-signed); `GET /v1/billing`, `POST /v1/billing/checkout`, `POST /v1/billing/portal` | billing |
 | Documents | `POST /v1/documents` (JSON), `POST /v1/documents/upload`, `GET /v1/documents[/{id}]`, `DELETE /v1/documents/{id}` | ingest |
 | Receipts | `GET /v1/receipts[/{id}]`, `POST /v1/receipts/verify`, `GET /v1/receipts/{id}/anchor`, `GET /v1/receipts/public-keys` (public) | receipts / query |
 | Drift and analysis | `GET /v1/drift/events[/{id}]`, `POST /v1/drift/events/{id}/acknowledge`, `GET /v1/drift/report`, `POST /v1/analysis/contradictions`, `GET /v1/analysis/gaps` | drift |
@@ -119,11 +132,40 @@ Full contracts at `/docs`. Authentication: `X-API-Key: prb_...` or `Authorizatio
 | Identity | `GET/POST /v1/keys`, `DELETE /v1/keys/{id}`, `POST /v1/auth/user-tokens` | keys / query |
 | Paid knowledge | `POST/GET /v1/listings`, `GET /v1/payments`; public: `GET /v1/paid`, `POST /v1/paid/{slug}/ask` | billing |
 | Agents | `POST /mcp` (Model Context Protocol, Streamable HTTP) | query, drift |
-| Platform | `POST /v1/admin/tenants`, `POST /v1/admin/tenants/{id}/keys`, `POST /v1/admin/scheduler/tick` | platform key |
+| Platform | `POST /v1/admin/tenants`, `PATCH /v1/admin/tenants/{id}` (plan), `POST /v1/admin/tenants/{id}/keys`, `POST /v1/admin/scheduler/tick` | platform key |
 | Public | `/sandbox/*`, `/health/*`, `GET /v1/anchors[/{id}]` | none |
 | Workspace | `GET /v1/me` (who am I: workspace, credential kind, scopes) | query |
 
 Pre-v1 paths (`/retrieve`, `/ask`, `/ingest/*`, `/feedback`, `/debug/trace`) still work; the platform key maps to the default tenant.
+
+### Sources, provenance and reconciliation
+
+Knowledge does not have to start as a customer-uploaded file. Register a **source** (`POST /v1/sources`) with a `kind`
+(`documents`, `records`, `web`, `connector`), an `authority` from 0 to 100 (unattributed content counts as 50), and
+optionally a jurisdiction, publisher and licence. Then:
+
+- **Documents** are attributed with `source` on `POST /v1/documents` or the upload form, and may carry `effective_from`,
+  `effective_to` and `supersedes` (external IDs they replace).
+- **Structured records** go to `POST /v1/sources/{key}/records`: up to 500 rows per call, each with an `id` and scalar
+  `fields`. Each record becomes a citable document; citations report the `matched_fields` that support the claim.
+  `mode: "replace"` withdraws records missing from the batch (and makes answers that cited them stale).
+- **Live web sources** list `config.urls`. Pages are fetched through the outbound guard (public hosts only, optional
+  `allowed_hosts`), snapshotted as revisions with the HTTP ETag or Last-Modified as `upstream_version`, and refreshed by
+  `POST /v1/sources/{key}/refresh` or, with `config.live: true`, before a question when the snapshot is older than
+  `ttl_seconds` (bounded by `LIVE_REFRESH_BUDGET_SECONDS`; on timeout the last snapshot is used and the response says so).
+
+Every revision carries a **provenance envelope** (method, retrieved_at, upstream URL and version, raw SHA-256,
+transforms) and every passage a **locator** (page, section, record fields or URL). Retrieval excludes documents outside
+their effective window at `as_of` (default now), which makes point-in-time questions possible.
+
+Before an answer is written, **reconciliation** looks for conflicting statements among the retrieved passages and
+applies, in order: an explicit `supersedes` link, higher authority, later effective date, then recency (only when the
+retrievals are at least a day apart). Documents superseded by an in-effect document are set aside even without a detected
+conflict. `reconcile: "auto"` (default) removes the losing passages, `"report"` keeps everything and reports, `"off"`
+skips it. Ties are reported as unresolved rather than guessed. Receipts (payload `probative.receipt.v2`) sign each
+citation's source, authority, method, retrieval time and locator, the `as_of` instant, and a text-free digest of the
+reconciliation. `GET /v1/receipts/{id}/lineage` walks every citation back through revision and document to the
+registered source.
 
 ### Verified answers
 
@@ -249,6 +291,29 @@ See `.env.example`. The most important settings:
 | `ANCHORING_ENABLED`, `SOLANA_RPC_URL`, `SOLANA_NETWORK`, `SOLANA_ANCHOR_KEYPAIR` | On-chain anchoring |
 | `X402_FACILITATOR_URL`, `X402_FEE_PAYER` | Paid knowledge endpoints |
 | `SECRETS_ENCRYPTION_KEY` | Fernet key for stored credentials (defaults to one derived from `SECRET_KEY`) |
+| `APP_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, `SIGNUP_ENABLED` | Self-serve sign-up and email sign-in links (without `RESEND_API_KEY`, sign-up returns 503 in production; in development the link is returned as `dev_link`) |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_TEAM`, `STRIPE_PRICE_TEAM_OVERAGE`, `STRIPE_PRICE_BUSINESS`, `STRIPE_PRICE_BUSINESS_OVERAGE`, `STRIPE_METER_EVENT_NAME` | Plans and billing (see below) |
+| `BILLING_ENFORCE_LIMITS` | Enforce plan allowances and limits (default on) |
+
+## Plans and billing
+
+| Plan | Price | Verified answers | Beyond the allowance | Limits |
+|---|---|---|---|---|
+| Developer | Free | 1,000 / month | paused (HTTP 402) | 1 connector, 3 members, no webhooks |
+| Team | $299 / month | 10,000 / month | $0.02 per answer | 5 connectors, 25 members |
+| Business | $1,500 / month | 100,000 / month | $0.01 per answer | unlimited connectors and members, anchoring |
+| Enterprise | from $40,000 / year | contract | contract | private deployment, set with `PATCH /v1/admin/tenants/{id}` |
+
+Only verified answers are billed; abstentions, retrieval, ingestion and receipt verification are free. Each verified
+answer writes a usage event keyed by its receipt ID, and paying workspaces report it to Stripe as a billing meter event
+with that receipt ID as the idempotency `identifier` (inline after the answer, and retried by the scheduler).
+
+Stripe setup, once: create a billing meter named `probative_verified_answers` (sum of `value`, customer mapped from
+`stripe_customer_id`); for each paid plan create a recurring flat price and a metered price on that meter with graduated
+tiers (Team: first 10,000 at $0, then $0.02; Business: first 100,000 at $0, then $0.01); add a webhook endpoint at
+`https://<api>/v1/billing/webhook` for `checkout.session.completed`, `customer.subscription.created`,
+`customer.subscription.updated`, `customer.subscription.deleted` and `invoice.payment_failed`; enable the customer
+portal. Then set the `STRIPE_*` variables.
 
 ## Production deployment
 
