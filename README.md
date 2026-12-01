@@ -34,12 +34,12 @@ Built for regulated organisations first (fintechs, insurers, payment institution
 
 | | URL |
 |---|---|
-| Web app (console and sandbox) | https://knowledge-rag-api-demo.vercel.app |
+| Web app (console and sandbox) | https://warrant-app.vercel.app |
 | API, Swagger UI, ReDoc | https://knowledge-rag-api.vercel.app · `/docs` · `/redoc` |
 
-The hosted deployment currently serves the sandbox; workspaces become available once it is given a database
-(`DATABASE_URL`) and workspaces are created with `POST /v1/admin/tenants`. In the sandbox, ask *"How quickly do we
-acknowledge a complaint?"*, open **Verification & receipt**, then **Simulate a policy change** to watch the receipt go stale.
+New workspaces are created by the platform operator with `POST /v1/admin/tenants`; the response carries the
+workspace's first API key, which signs in to the console. In the sandbox, ask *"How quickly do we acknowledge a
+complaint?"*, open **Verification & receipt**, then **Simulate a policy change** to watch the receipt go stale.
 
 ![The console's drift view after a policy revision invalidated an earlier answer](docs/images/warrant-console-drift.png)
 
@@ -245,6 +245,21 @@ See `.env.example`. The most important settings:
 | `ANCHORING_ENABLED`, `SOLANA_RPC_URL`, `SOLANA_NETWORK`, `SOLANA_ANCHOR_KEYPAIR` | On-chain anchoring |
 | `X402_FACILITATOR_URL`, `X402_FEE_PAYER` | Paid knowledge endpoints |
 | `SECRETS_ENCRYPTION_KEY` | Fernet key for stored credentials (defaults to one derived from `SECRET_KEY`) |
+
+## Production deployment
+
+| Piece | Where | Notes |
+|---|---|---|
+| API | Vercel project `knowledge-rag-api` (Python, `iad1`) | Deploys from `master` |
+| Web app | Vercel project `warrant-app` (Vite) | `VITE_API_BASE_URL` points at the API |
+| Database | Supabase project `warrant` (`us-east-1`) | Session pooler (`aws-2-us-east-1.pooler.supabase.com:5432`), role `warrant_app` (no superuser, no RLS bypass), tables in the private schema `warrant` (not exposed by Supabase's REST API) |
+| Models | Gemini (`GEMINI_MODEL` with fallbacks), `gemini-embedding-001` at 1536 dimensions | Falls back to extractive answers if Gemini is unavailable |
+| Scheduler | Vercel Cron, daily `GET /v1/admin/scheduler/tick` with `CRON_SECRET` | Connector syncs, webhook retries, anchoring |
+
+Secrets (`SECRET_KEY`, `RECEIPT_SIGNING_KEY`, `SERVICE_API_KEY`, `CRON_SECRET`, `GEMINI_API_KEY`, `DATABASE_URL`) are
+encrypted Vercel environment variables. Do not change `SECRET_KEY` once workspaces exist: stored connector credentials and
+webhook secrets are encrypted with a key derived from it. To rotate the receipt key, publish the old public key in
+`RECEIPT_PREVIOUS_PUBLIC_KEYS` first. `POST /v1/admin/migrate` (platform key) applies schema upgrades explicitly.
 
 ## Tests
 
