@@ -8,7 +8,7 @@ from cryptography.hazmat.primitives import serialization
 from core.config import settings
 from receipts import signing
 
-PAYLOAD = {"v": "warrant.receipt.v1", "receipt_id": "rcpt_x", "citations": [{"index": 1, "content_hash": "ab"}],
+PAYLOAD = {"v": "probative.receipt.v1", "receipt_id": "rcpt_x", "citations": [{"index": 1, "content_hash": "ab"}],
            "verification": {"status": "verified"}, "note": "café"}
 
 
@@ -44,7 +44,7 @@ def test_rotation_keeps_old_receipts_verifiable(monkeypatch):
 
 def test_public_key_endpoint_is_unauthenticated(client):
     body = client.get("/v1/receipts/public-keys").json()
-    assert body["keys"][0]["crv"] == "Ed25519" and body["payload_version"] == "warrant.receipt.v1"
+    assert body["keys"][0]["crv"] == "Ed25519" and body["payload_version"] == "probative.receipt.v1"
 
 
 def test_production_never_signs_with_a_key_derived_from_the_default_secret(monkeypatch):

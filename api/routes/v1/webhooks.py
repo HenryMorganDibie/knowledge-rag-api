@@ -60,7 +60,7 @@ async def create_webhook(body: WebhookCreate, ctx: Context = Depends(context("we
     ctx.db.add(ep)
     await ctx.db.commit()
     return {**_view(ep), "secret": secret,
-            "note": "Verify the Warrant-Signature header with this secret. It is shown only once."}
+            "note": "Verify the Probative-Signature header with this secret. It is shown only once."}
 
 
 @router.get("/webhooks")

@@ -23,7 +23,7 @@ def test_initialize_negotiates_version_and_lists_tools(client):
     r = rpc(client, {"jsonrpc": "2.0", "id": 1, "method": "initialize",
                      "params": {"protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "t"}}})
     result = r.json()["result"]
-    assert result["protocolVersion"] == "2025-03-26" and result["serverInfo"]["name"] == "warrant"
+    assert result["protocolVersion"] == "2025-03-26" and result["serverInfo"]["name"] == "probative"
     assert "tools" in result["capabilities"]
     future = rpc(client, {"jsonrpc": "2.0", "id": 2, "method": "initialize", "params": {"protocolVersion": "2099-01-01"}})
     assert future.json()["result"]["protocolVersion"] == "2025-06-18"

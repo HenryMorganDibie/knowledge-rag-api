@@ -1,7 +1,7 @@
 """
 Webhook delivery from the outbox.
 
-Each request is signed:  Warrant-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256(secret, "<t>.<body>")>
+Each request is signed:  Probative-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256(secret, "<t>.<body>")>
 Receivers should recompute the HMAC over the raw body and reject timestamps
 older than five minutes. Failed deliveries retry with exponential backoff
 (1, 2, 4 ... minutes) up to WEBHOOK_MAX_ATTEMPTS; redirects are never followed.
@@ -64,9 +64,9 @@ async def send(endpoint: WebhookEndpoint, event_type: str, delivery_id: str, pay
     except UnsafeURL as e:
         return False, None, f"refused: {e}"
     headers = {
-        "content-type": "application/json", "user-agent": "Warrant-Webhooks/1",
-        "warrant-event": event_type, "warrant-delivery": delivery_id,
-        "warrant-signature": signature_header(secretbox.decrypt(endpoint.secret_encrypted), body),
+        "content-type": "application/json", "user-agent": "Probative-Webhooks/1",
+        "probative-event": event_type, "probative-delivery": delivery_id,
+        "probative-signature": signature_header(secretbox.decrypt(endpoint.secret_encrypted), body),
     }
     try:
         async with httpx.AsyncClient(timeout=settings.WEBHOOK_TIMEOUT_SECONDS, follow_redirects=False,

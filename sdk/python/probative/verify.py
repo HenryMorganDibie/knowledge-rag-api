@@ -1,7 +1,7 @@
 """
 Offline verification. These functions never contact a server: give them the
 receipt and the public keys (fetched once from /v1/receipts/public-keys and
-pinned), and they prove the receipt was issued by that Warrant deployment and
+pinned), and they prove the receipt was issued by that Probative deployment and
 has not been altered.
 """
 
@@ -68,7 +68,7 @@ def verify_merkle_proof(leaf_hash: str, proof: Iterable[Mapping], root: str) -> 
 
 def verify_webhook(secret: str, body: bytes, signature_header: str, tolerance_seconds: int = 300,
                    now: Optional[float] = None) -> bool:
-    """Check a Warrant-Signature header (t=<unix>,v1=<hex hmac>) over the raw request body."""
+    """Check a Probative-Signature header (t=<unix>,v1=<hex hmac>) over the raw request body."""
     try:
         parts = dict(p.split("=", 1) for p in signature_header.split(","))
         t = int(parts["t"])

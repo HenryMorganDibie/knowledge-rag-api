@@ -1,9 +1,9 @@
-# warrant-sdk (Python)
+# probative-sdk (Python)
 
 ```python
-from warrant import Warrant, verify_receipt_offline
+from probative import Probative, verify_receipt_offline
 
-client = Warrant("https://api.example.com", api_key="wrt_...")
+client = Probative("https://api.example.com", api_key="prb_...")
 client.upload_document("aml-policy.pdf", acl_groups=["compliance-team"])
 
 answer = client.ask("When must a suspicious activity report be filed?")
@@ -18,7 +18,7 @@ For browsers and agents, mint a per-user token on your server and hand that out 
 
 ```python
 token = client.create_user_token(subject="user-42", groups=["compliance-team"])["token"]
-user_client = Warrant("https://api.example.com", token=token)
+user_client = Probative("https://api.example.com", token=token)
 ```
 
-Verify webhooks with `warrant.verify_webhook(secret, raw_body, request.headers["Warrant-Signature"])`.
+Verify webhooks with `probative.verify_webhook(secret, raw_body, request.headers["Probative-Signature"])`.

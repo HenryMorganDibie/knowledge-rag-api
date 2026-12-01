@@ -58,7 +58,7 @@ class Tenant(Base):
 class ApiKey(Base):
     """
     Tenant API key. Only a SHA-256 hash of the secret is stored; the plaintext
-    is shown once at creation. Keys look like `wrt_<prefix>_<secret>` and are
+    is shown once at creation. Keys look like `prb_<prefix>_<secret>` and are
     found by prefix, then compared in constant time.
     """
     __tablename__ = "api_keys"

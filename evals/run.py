@@ -1,5 +1,5 @@
 """
-Warrant evaluation harness.
+Probative evaluation harness.
 
 Measures, per golden question:
   recall@k        an expected document appears in the top-k retrieved passages
@@ -10,7 +10,7 @@ Measures, per golden question:
 
 Modes:
   demo  offline, against the bundled demo corpus (no network, deterministic)
-  live  against a deployment: python -m evals.run live --url https://api --key wrt_...
+  live  against a deployment: python -m evals.run live --url https://api --key prb_...
         dataset document IDs are matched to each passage's external_id
 
 Exit status is non-zero when a --min-* threshold is missed, so this can gate CI.

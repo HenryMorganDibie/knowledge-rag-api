@@ -5,7 +5,7 @@
       "id": "kestrel-compliance",
       "name": "Kestrel Payments Compliance Library",
       "source_type": "sharepoint",
-      "description": "Policies, procedures and regulatory bulletins of a fictional payment institution: the Warrant compliance wedge.",
+      "description": "Policies, procedures and regulatory bulletins of a fictional payment institution: the Probative compliance wedge.",
       "simulated_origin": "SharePoint site 'Compliance', library 'Policies and Procedures'",
       "sample_questions": [
         "When must a suspicious activity report be filed?",

@@ -15,7 +15,7 @@ export interface Session {
   me: Me;
 }
 
-const STORAGE_KEY = "warrant.session.key";
+const STORAGE_KEY = "probative.session.key";
 
 export function loadStoredKey(): string | null {
   try {
@@ -93,19 +93,19 @@ export function SignIn({ onSession }: { onSession: (s: Session) => void }) {
     <>
       <Head title="Sign in to your workspace">
         The console works on your organisation's own knowledge: your documents, your verified answers and receipts, and the
-        drift alerts for your policies. Sign in with a workspace API key (<code>wrt_…</code>) or a user token.
+        drift alerts for your policies. Sign in with a workspace API key (<code>prb_…</code>) or a user token.
       </Head>
       <form className="card" onSubmit={submit} style={{ maxWidth: 640 }}>
         <label className="field">
           Workspace API key
-          <input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder="wrt_…" />
+          <input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder="prb_…" />
         </label>
         {error && <div className="field-error" role="alert" style={{ marginTop: 6 }}>{error}</div>}
         <div className="row" style={{ marginTop: 12 }}>
           <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
         </div>
         <p className="muted small" style={{ marginTop: 12 }}>
-          The key stays in this browser tab (session storage) and is sent only to your Warrant API. Keys are issued when your
+          The key stays in this browser tab (session storage) and is sent only to your Probative API. Keys are issued when your
           workspace is created and managed under <em>API keys</em>. No workspace yet? Try the sandbox first.
         </p>
       </form>
@@ -529,7 +529,7 @@ export function ConsoleConnectors({ session }: { session: Session }) {
   return (
     <NeedsScope session={session} scope="connectors">
       <Head title="Connectors">
-        Keep Warrant in sync with where your policies live. Credentials are encrypted at rest and never shown again.
+        Keep Probative in sync with where your policies live. Credentials are encrypted at rest and never shown again.
         Documents deleted at the source are withdrawn on the next sync, and the answers that cited them are flagged.
       </Head>
       <section className="card">
@@ -602,7 +602,7 @@ export function ConsoleWebhooks({ session }: { session: Session }) {
     <NeedsScope session={session} scope="webhooks">
       <Head title="Webhooks">
         Get told the moment a policy change invalidates answers. Requests are signed with
-        <code> Warrant-Signature: t=…,v1=HMAC-SHA256</code>; verify them with the SDK before trusting the payload.
+        <code> Probative-Signature: t=…,v1=HMAC-SHA256</code>; verify them with the SDK before trusting the payload.
       </Head>
       <form className="card" onSubmit={async (e) => {
         e.preventDefault();
@@ -610,7 +610,7 @@ export function ConsoleWebhooks({ session }: { session: Session }) {
         setCreated(res);
         if (res.ok) { setUrl(""); void list.reload(); }
       }}>
-        <label className="field">Endpoint URL (public HTTPS)<input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://hooks.example.com/warrant" /></label>
+        <label className="field">Endpoint URL (public HTTPS)<input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://hooks.example.com/probative" /></label>
         <div className="row" style={{ marginTop: 8 }}>
           {ALL.map((ev) => (
             <label key={ev} className="chip" style={{ cursor: "pointer" }}>
@@ -695,7 +695,7 @@ export function ConsoleKeys({ session }: { session: Session }) {
             <thead><tr><th>Name</th><th>Prefix</th><th>Scopes</th><th>Last used</th><th /></tr></thead>
             <tbody>{list.data.keys.map((k) => (
               <tr key={k.id}>
-                <td>{k.name}</td><td className="mono">wrt_{k.prefix}_…</td><td>{k.scopes.join(", ")}</td>
+                <td>{k.name}</td><td className="mono">prb_{k.prefix}_…</td><td>{k.scopes.join(", ")}</td>
                 <td>{k.revoked ? <span className="tag demo">revoked</span> : when(k.last_used_at)}</td>
                 <td>{!k.revoked && k.id !== session.me.credential.key_id &&
                   <button type="button" className="btn btn-sm" onClick={async () => { await api("DELETE", `/v1/keys/${k.id}`); void list.reload(); }}>Revoke</button>}</td>

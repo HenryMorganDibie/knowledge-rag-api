@@ -5,11 +5,11 @@ Flow (x402 version 1, "exact" scheme):
   1. Agent calls a paid endpoint without payment -> 402 with paymentRequirements.
   2. Agent pays: it sends the request again with an X-PAYMENT header
      (base64 JSON payment payload, e.g. a signed USDC transfer on Solana).
-  3. Warrant asks the facilitator to /verify the payment, does the work,
+  3. Probative asks the facilitator to /verify the payment, does the work,
      asks the facilitator to /settle, and returns the answer with an
      X-PAYMENT-RESPONSE header. If settlement fails, no answer is returned.
 
-Warrant never holds keys or funds: payment goes straight to the publisher's
+Probative never holds keys or funds: payment goes straight to the publisher's
 address; verification and settlement are the facilitator's job.
 """
 

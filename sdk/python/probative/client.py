@@ -1,4 +1,4 @@
-"""HTTP client for the Warrant API."""
+"""HTTP client for the Probative API."""
 
 from pathlib import Path
 from typing import Any, BinaryIO, Dict, List, Optional, Union
@@ -6,17 +6,17 @@ from typing import Any, BinaryIO, Dict, List, Optional, Union
 import httpx
 
 
-class WarrantError(Exception):
+class ProbativeError(Exception):
     def __init__(self, status: int, detail: Any):
         super().__init__(f"HTTP {status}: {detail}")
         self.status = status
         self.detail = detail
 
 
-class Warrant:
+class Probative:
     """
-    Warrant(base_url, api_key="wrt_...")  for server-side use
-    Warrant(base_url, token="<user token>") for browsers/agents acting for one user
+    Probative(base_url, api_key="prb_...")  for server-side use
+    Probative(base_url, token="<user token>") for browsers/agents acting for one user
     http_client: optionally inject a configured httpx.Client (proxies, retries, tests).
     """
 
@@ -25,7 +25,7 @@ class Warrant:
         if not (api_key or token):
             raise ValueError("api_key or token is required")
         headers = {"X-API-Key": api_key} if api_key else {"Authorization": f"Bearer {token}"}
-        headers["User-Agent"] = "warrant-sdk-python/0.1.0"
+        headers["User-Agent"] = "probative-sdk-python/0.1.0"
         self._client = http_client or httpx.Client(base_url=base_url.rstrip("/"), timeout=timeout)
         self._headers = headers
 
@@ -36,7 +36,7 @@ class Warrant:
                 detail = resp.json().get("detail", resp.text)
             except ValueError:
                 detail = resp.text
-            raise WarrantError(resp.status_code, detail)
+            raise ProbativeError(resp.status_code, detail)
         return resp.json() if resp.content else None
 
     # ------------------------------------------------------------------ answers

@@ -1,6 +1,6 @@
-# Warrant
+# Probative
 
-**Answers you can audit.** Warrant is a knowledge intelligence API for compliance teams. It answers questions from an
+**Answers you can audit.** Probative is a knowledge intelligence API for compliance teams. It answers questions from an
 organisation's own policies, procedures and regulatory material, verifies every sentence against the passage it cites,
 issues a signed receipt that pins the exact document revisions used, and flags past answers the moment a cited policy changes.
 
@@ -11,7 +11,7 @@ Built for regulated organisations first (fintechs, insurers, payment institution
 
 ## Why it is different
 
-| | Typical RAG API | Warrant |
+| | Typical RAG API | Probative |
 |---|---|---|
 | Citations | A list of sources at the end | A citation after every sentence, each one **verified** against its source; unsupported sentences are removed |
 | When evidence is missing | Answers anyway | **Abstains**, and receipts the abstention |
@@ -30,20 +30,20 @@ Built for regulated organisations first (fintechs, insurers, payment institution
 | **API** | Your systems: support tools, intranets, GRC platforms | `/v1/*`, Swagger at `/docs` |
 | **MCP** | AI agents acting for a specific employee | `POST /mcp` |
 | **SDKs** | Developers (Python, TypeScript), including offline receipt verification | `sdk/` |
-| **Sandbox** | Prospects: try Warrant on fictional sample libraries, no account needed | web app (Sandbox section), `/sandbox/*` |
+| **Sandbox** | Prospects: try Probative on fictional sample libraries, no account needed | web app (Sandbox section), `/sandbox/*` |
 
 | | URL |
 |---|---|
-| Web app (console and sandbox) | https://warrant-app.vercel.app |
-| API, Swagger UI, ReDoc | https://knowledge-rag-api.vercel.app · `/docs` · `/redoc` |
+| Web app (landing, console and sandbox) | https://probative.vercel.app |
+| API, Swagger UI, ReDoc | https://probative-api.vercel.app · `/docs` · `/redoc` |
 
 New workspaces are created by the platform operator with `POST /v1/admin/tenants`; the response carries the
 workspace's first API key, which signs in to the console. In the sandbox, ask *"How quickly do we acknowledge a
 complaint?"*, open **Verification & receipt**, then **Simulate a policy change** to watch the receipt go stale.
 
-![The console's drift view after a policy revision invalidated an earlier answer](docs/images/warrant-console-drift.png)
+![The console's drift view after a policy revision invalidated an earlier answer](docs/images/probative-console-drift.png)
 
-![A verified answer, its signed receipt, and the drift simulation](docs/images/warrant-receipt-drift.png)
+![A verified answer, its signed receipt, and the drift simulation](docs/images/probative-receipt-drift.png)
 
 ---
 
@@ -78,22 +78,22 @@ EMBEDDING_PROVIDER=local LLM_PROVIDER=extractive RERANKER_ENABLED=false uvicorn 
 neural embeddings and generated answers.
 
 ```bash
-# 1. Onboard a tenant (platform key). The response contains its first wrt_ API key, shown once.
+# 1. Onboard a tenant (platform key). The response contains its first prb_ API key, shown once.
 curl -s -X POST localhost:8000/v1/admin/tenants -H "X-API-Key: $SERVICE_API_KEY" \
   -H 'Content-Type: application/json' -d '{"slug": "kestrel", "name": "Kestrel Payments"}'
 
 # 2. Upload a policy (PDF, DOCX, HTML, Markdown or text). Re-uploading it creates a new revision.
-curl -s -X POST localhost:8000/v1/documents/upload -H "X-API-Key: $WARRANT_KEY" \
+curl -s -X POST localhost:8000/v1/documents/upload -H "X-API-Key: $PROBATIVE_KEY" \
   -F file=@aml-policy.pdf -F acl_groups=compliance-team
 
 # 3. Ask. The response carries the verified answer, per-claim verdicts and a signed receipt.
-curl -s -X POST localhost:8000/v1/ask -H "X-API-Key: $WARRANT_KEY" -H 'Content-Type: application/json' \
+curl -s -X POST localhost:8000/v1/ask -H "X-API-Key: $PROBATIVE_KEY" -H 'Content-Type: application/json' \
   -d '{"query": "When must a suspicious activity report be filed?", "acl_groups": ["compliance-team"]}'
 ```
 
 ```python
-from warrant import Warrant, verify_receipt_offline     # sdk/python
-w = Warrant("http://localhost:8000", api_key=WARRANT_KEY)
+from probative import Probative, verify_receipt_offline     # sdk/python
+w = Probative("http://localhost:8000", api_key=PROBATIVE_KEY)
 answer = w.ask("When must a suspicious activity report be filed?", acl_groups=["compliance-team"])
 assert verify_receipt_offline(answer["receipt"], w.public_keys())   # no server trust required
 ```
@@ -102,7 +102,7 @@ assert verify_receipt_offline(answer["receipt"], w.public_keys())   # no server 
 
 ## API
 
-Full contracts at `/docs`. Authentication: `X-API-Key: wrt_...` or `Authorization: Bearer <key or user token>`.
+Full contracts at `/docs`. Authentication: `X-API-Key: prb_...` or `Authorization: Bearer <key or user token>`.
 
 | Area | Endpoints | Scope |
 |---|---|---|
@@ -136,7 +136,7 @@ and labels them for review workflows.
 ### Receipts
 
 ```json
-{"v": "warrant.receipt.v1", "receipt_id": "rcpt_...", "tenant_id": "...", "issued_at": "2026-11-30T12:00:00.000Z",
+{"v": "probative.receipt.v1", "receipt_id": "rcpt_...", "tenant_id": "...", "issued_at": "2026-11-30T12:00:00.000Z",
  "query_sha256": "...", "answer_sha256": "...",
  "verification": {"status": "verified", "mode": "strict", "verifier": "lexical", "claims_total": 2, "claims_supported": 2},
  "model": "anthropic:claude-sonnet-5-5",
@@ -150,7 +150,7 @@ of every cited passage, so an auditor sees what the source said at answer time. 
 the tenant opts in (`retain_content`); otherwise receipts hold hashes. Key rotation: `RECEIPT_PREVIOUS_PUBLIC_KEYS`.
 
 **Anchoring.** The scheduler batches unanchored receipts into a Merkle tree (RFC 6962 domain separation) and writes
-`warrant:v1:<root>:<count>` to Solana in an SPL Memo transaction. `GET /v1/receipts/{id}/anchor` returns the proof; the SDKs
+`probative:v1:<root>:<count>` to Solana in an SPL Memo transaction. `GET /v1/receipts/{id}/anchor` returns the proof; the SDKs
 verify it offline.
 
 ### Drift and webhooks
@@ -161,10 +161,10 @@ source are withdrawn on the next sync and invalidate every receipt that cited th
 transactional outbox:
 
 ```
-Warrant-Signature: t=<unix>,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>
+Probative-Signature: t=<unix>,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>
 ```
 
-Events: `drift.detected`, `document.revised`, `document.withdrawn`, `ping`. Verify with `warrant.verify_webhook(...)`
+Events: `drift.detected`, `document.revised`, `document.withdrawn`, `ping`. Verify with `probative.verify_webhook(...)`
 (Python) or `verifyWebhook(...)` (TypeScript).
 
 ### Agents (MCP)
@@ -174,16 +174,16 @@ Events: `drift.detected`, `document.revised`, `document.withdrawn`, `ping`. Veri
 end-user token (`POST /v1/auth/user-tokens`) so they inherit exactly that person's access. Example client configuration:
 
 ```json
-{"mcpServers": {"warrant": {"type": "http", "url": "https://api.example.com/mcp",
+{"mcpServers": {"probative": {"type": "http", "url": "https://api.example.com/mcp",
                             "headers": {"Authorization": "Bearer <user token>"}}}}
 ```
 
 ### Paid knowledge (x402)
 
 A publisher lists a collection with a USDC price and payout address. An agent calling `POST /v1/paid/{slug}/ask` gets
-`402 Payment Required` with x402 payment requirements, pays, and retries with `X-PAYMENT`. Warrant verifies the payment
+`402 Payment Required` with x402 payment requirements, pays, and retries with `X-PAYMENT`. Probative verifies the payment
 with the configured facilitator, answers, settles, and returns the answer, its signed receipt and `X-PAYMENT-RESPONSE`.
-No settlement, no answer; abstentions are never charged. Warrant holds no keys or funds.
+No settlement, no answer; abstentions are never charged. Probative holds no keys or funds.
 
 ---
 
@@ -212,7 +212,7 @@ and redirect hop is re-checked against private, loopback and link-local ranges.
   (tested by querying as the app role with no `WHERE` clause and seeing zero rows). Connect as a non-superuser role.
 - **Access control** fails closed: anonymous callers see public documents only; user tokens carry signed groups that
   request bodies cannot widen; server keys may assert groups for users they have authenticated.
-- **Keys**: `wrt_` keys stored as SHA-256 hashes, scoped, revocable; keys cannot mint keys with scopes they lack.
+- **Keys**: `prb_` keys stored as SHA-256 hashes, scoped, revocable; keys cannot mint keys with scopes they lack.
 - **Secrets**: `SECRET_KEY` derives user-token and default receipt keys; in production a default secret is refused for
   user tokens and never used to derive a receipt key.
 - **SSRF**: webhook and connector URLs are restricted to public HTTPS hosts; redirects are not followed for webhooks.
@@ -250,8 +250,8 @@ See `.env.example`. The most important settings:
 
 | Piece | Where | Notes |
 |---|---|---|
-| API | Vercel project `knowledge-rag-api` (Python, `iad1`) | Deploys from `master` |
-| Web app | Vercel project `warrant-app` (Vite) | `VITE_API_BASE_URL` points at the API |
+| API | Vercel project `knowledge-rag-api` (Python, `iad1`), served at `probative-api.vercel.app` | Deploys from `master` |
+| Web app | Vercel project `probative` (Vite, Tailwind, Framer Motion) | `VITE_API_BASE_URL` points at the API |
 | Database | Supabase project `warrant` (`us-east-1`) | Session pooler (`aws-2-us-east-1.pooler.supabase.com:5432`), role `warrant_app` (no superuser, no RLS bypass), tables in the private schema `warrant` (not exposed by Supabase's REST API) |
 | Models | Gemini (`GEMINI_MODEL` with fallbacks), `gemini-embedding-001` at 1536 dimensions | Falls back to extractive answers if Gemini is unavailable |
 | Scheduler | Vercel Cron, daily `GET /v1/admin/scheduler/tick` with `CRON_SECRET` | Connector syncs, webhook retries, anchoring |
@@ -280,7 +280,7 @@ Cross-language tests prove both SDKs canonicalise and verify receipts byte for b
   flows), the Solana transaction wire format (against the reference `solders` implementation), MCP protocol handling, SDKs.
 - Verified against mocks only: third-party connector APIs, the Solana RPC (devnet submission not yet exercised from CI),
   the x402 facilitator, OpenAI and Anthropic calls. iManage and NetDocuments are marked preview for this reason.
-- Not built yet: usage metering and billing for the Warrant API itself, SSO/SAML for an admin console, per-document
+- Not built yet: usage metering and billing for the Probative API itself, SSO/SAML for an admin console, per-document
   permission sync beyond SharePoint groups, OCR for scanned PDFs.
 
 ## Project layout

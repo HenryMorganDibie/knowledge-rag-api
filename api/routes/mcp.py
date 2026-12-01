@@ -29,9 +29,9 @@ from core.security import limiter, rate_limit_identity
 router = APIRouter()
 
 SUPPORTED_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
-SERVER_INFO = {"name": "warrant", "title": "Warrant knowledge intelligence", "version": "2.0.0"}
+SERVER_INFO = {"name": "probative", "title": "Probative knowledge intelligence", "version": "2.0.0"}
 INSTRUCTIONS = (
-    "Warrant answers questions from this organisation's own policies and procedures. Prefer ask_with_receipt "
+    "Probative answers questions from this organisation's own policies and procedures. Prefer ask_with_receipt "
     "for factual questions: every sentence is verified against the passage it cites, and the receipt ID lets a "
     "human audit the answer later. If the tool abstains, say the knowledge base does not cover the question; "
     "do not fill the gap from general knowledge."
@@ -217,7 +217,7 @@ async def mcp_endpoint(request: Request):
     principal = await authenticate(request)
     if principal is None:
         return JSONResponse(status_code=401, content=_error(None, INVALID_REQUEST, "Bearer credential required."),
-                            headers={"WWW-Authenticate": 'Bearer realm="warrant"'})
+                            headers={"WWW-Authenticate": 'Bearer realm="probative"'})
     if not principal.has("query"):
         return JSONResponse(status_code=403, content=_error(None, INVALID_REQUEST, "Credential lacks the 'query' scope."))
     retry = limiter.check(f"mcp:{rate_limit_identity(request)}", settings.RATE_LIMIT_QUERY_PER_MINUTE)

@@ -4,7 +4,7 @@ Anchoring service.
 anchor_pending() takes every receipt not yet anchored (across tenants),
 orders them deterministically, builds a Merkle tree over their leaf hashes,
 records the root, and, if a Solana keypair is configured, writes
-"warrant:v1:<root>:<count>" to Solana in a memo transaction.
+"probative:v1:<root>:<count>" to Solana in a memo transaction.
 
 To verify a receipt independently: recompute its leaf hash from the signed
 payload, fold the Merkle proof up to the root, and check that root appears
@@ -28,7 +28,7 @@ _transport: Optional[httpx.AsyncBaseTransport] = None   # tests inject a mock RP
 
 
 def memo_for(root: str, count: int) -> str:
-    return f"warrant:v1:{root}:{count}"
+    return f"probative:v1:{root}:{count}"
 
 
 async def anchor_pending() -> dict:

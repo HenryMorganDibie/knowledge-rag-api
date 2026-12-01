@@ -1,7 +1,7 @@
 """
 Sandbox engine: a self-contained, deterministic knowledge base built from
 the bundled fictional corpus in demo/corpus, served publicly under /sandbox
-so prospects can try Warrant without an account.
+so prospects can try Probative without an account.
 
 What is production code and what is a stand-in is reported in every
 response (see IMPLEMENTATION):

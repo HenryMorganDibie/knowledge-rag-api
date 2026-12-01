@@ -1,5 +1,5 @@
 """
-Warrant: the knowledge intelligence API for regulated organisations.
+Probative: the knowledge intelligence API for regulated organisations.
 
 Every answer is grounded in the tenant's own documents, cited sentence by
 sentence, and tied to the exact document revisions it relied on.
@@ -29,7 +29,7 @@ logger = get_logger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    logger.info("Starting Warrant API...")
+    logger.info("Starting Probative API...")
     if settings.APP_ENV == "production" and settings.using_default_secret:
         logger.error("SECRET_KEY is the default value: user tokens are refused until it is set.")
     if database_configured():
@@ -55,14 +55,14 @@ async def lifespan(app: FastAPI):
     yield
     if scheduler_task:
         scheduler_task.cancel()
-    logger.info("Shutting down Warrant API...")
+    logger.info("Shutting down Probative API...")
 
 
 DESCRIPTION = f"""
-**Warrant** answers questions from an organisation's own policies, procedures and regulatory
+**Probative** answers questions from an organisation's own policies, procedures and regulatory
 material, and makes every answer auditable.
 
-**Authentication.** Send a tenant API key (`wrt_...`) as `{API_KEY_HEADER}` or `Authorization: Bearer`.
+**Authentication.** Send a tenant API key (`prb_...`) as `{API_KEY_HEADER}` or `Authorization: Bearer`.
 End-user tokens minted with `POST /v1/auth/user-tokens` carry the user's groups and are query-only.
 The platform key (`SERVICE_API_KEY`) administers tenants and acts on the default tenant.
 
@@ -70,11 +70,11 @@ The platform key (`SERVICE_API_KEY`) administers tenants and acts on the default
 then filtered by document ACL groups, failing closed.
 
 **Sandbox.** `/sandbox/*` is public and serves bundled fictional libraries (`"mode": "sandbox"`) so anyone can
-try Warrant without a workspace.
+try Probative without a workspace.
 """
 
 app = FastAPI(
-    title="Warrant API",
+    title="Probative API",
     description=DESCRIPTION,
     version="2.0.0",
     lifespan=lifespan,

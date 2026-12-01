@@ -1,6 +1,6 @@
 """
 Sandbox API: public, credential-free access to bundled fictional knowledge
-libraries, so anyone can try Warrant before creating a workspace. Served at
+libraries, so anyone can try Probative before creating a workspace. Served at
 /sandbox (and /demo for older clients). Every response carries
 `"mode": "sandbox"`; these endpoints never call external services and never
 fall back from a workspace request.

@@ -15,10 +15,10 @@ from receipts import merkle, signing
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "sdk" / "python"))
 
-from warrant import canonical_json, verify_merkle_proof, verify_receipt_offline, verify_webhook  # noqa: E402
+from probative import canonical_json, verify_merkle_proof, verify_receipt_offline, verify_webhook  # noqa: E402
 
 TRICKY = {
-    "v": "warrant.receipt.v1", "receipt_id": "rcpt_abc", "tenant_id": "t",
+    "v": "probative.receipt.v1", "receipt_id": "rcpt_abc", "tenant_id": "t",
     "answer_sha256": "a" * 64, "query_sha256": "b" * 64,
     "principal": {"kind": "user_token", "subject_ref": None, "acl_groups": ["compliance-team", "Zürich desk"]},
     "citations": [{"index": 1, "external_id": 'path/with "quotes"\nand newline\ttab', "revision_number": 3,
@@ -80,6 +80,6 @@ def test_typescript_sdk_agrees_with_python(tmp_path):
     path.write_text(json.dumps(vectors, ensure_ascii=False), encoding="utf-8")
     proc = subprocess.run(["node", "--experimental-strip-types", "--test", "test/sdk.test.ts"],
                           cwd=ROOT / "sdk" / "typescript", capture_output=True, text=True, timeout=120,
-                          env={"WARRANT_VECTORS": str(path), "PATH": "/usr/bin:/usr/local/bin:/bin"})
+                          env={"PROBATIVE_VECTORS": str(path), "PATH": "/usr/bin:/usr/local/bin:/bin"})
     assert proc.returncode == 0, proc.stdout[-2000:] + proc.stderr[-2000:]
     assert "# pass 5" in proc.stdout and "# fail 0" in proc.stdout

@@ -1,15 +1,15 @@
-# @warrant/sdk (TypeScript)
+# @probative/sdk (TypeScript)
 
 Zero dependencies. Works in Node 20+ and modern browsers (uses `fetch` and WebCrypto Ed25519).
 
 ```ts
-import { Warrant, verifyReceiptOffline } from "@warrant/sdk";
+import { Probative, verifyReceiptOffline } from "@probative/sdk";
 
-const warrant = new Warrant({ baseUrl: "https://api.example.com", apiKey: process.env.WARRANT_KEY });
-const answer = await warrant.ask("How quickly do we acknowledge a complaint?");
+const probative = new Probative({ baseUrl: "https://api.example.com", apiKey: process.env.PROBATIVE_KEY });
+const answer = await probative.ask("How quickly do we acknowledge a complaint?");
 console.log(answer.answer, answer.verification.status);
 
-const keys = await warrant.publicKeys();           // fetch once, then pin
+const keys = await probative.publicKeys();           // fetch once, then pin
 console.log(await verifyReceiptOffline(answer.receipt, keys)); // true
 ```
 

@@ -16,7 +16,7 @@ from tests.integration.conftest import requires_db
 from tests.integration.helpers import ADMIN, create_tenant, put_doc
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "sdk" / "python"))
-from warrant.verify import receipt_leaf_hash, verify_merkle_proof  # noqa: E402
+from probative.verify import receipt_leaf_hash, verify_merkle_proof  # noqa: E402
 
 pytestmark = requires_db
 POLICY = "# AML Policy\n\n## SAR filing\nThe MLRO files a suspicious activity report within 30 days of initial detection."
@@ -72,7 +72,7 @@ def test_anchor_root_is_written_to_solana(live_settings, request, monkeypatch):
     rid = live.post("/v1/ask", headers=key, json={"query": QUESTIONS[0]}).json()["receipt"]["id"]
     report = live.post("/v1/admin/scheduler/tick", headers=ADMIN).json()["anchoring"]
     assert report["status"] == "submitted" and report["network"] == "solana-devnet"
-    assert f"warrant:v1:{report['merkle_root']}:1".encode() in sent[0]
+    assert f"probative:v1:{report['merkle_root']}:1".encode() in sent[0]
     proof = live.get(f"/v1/receipts/{rid}/anchor", headers=key).json()
     assert proof["anchor"]["status"] == "confirmed"
     assert proof["anchor"]["explorer_url"].endswith("?cluster=devnet")

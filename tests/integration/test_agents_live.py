@@ -7,7 +7,7 @@ from tests.integration.conftest import requires_db
 from tests.integration.helpers import create_tenant, put_doc
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "sdk" / "python"))
-from warrant import Warrant, WarrantError, verify_receipt_offline  # noqa: E402
+from probative import Probative, ProbativeError, verify_receipt_offline  # noqa: E402
 
 pytestmark = requires_db
 
@@ -60,7 +60,7 @@ def test_server_key_agent_sees_drift_and_contradiction_tools(live):
 
 def test_python_sdk_end_to_end(live, tmp_path):
     _, key = create_tenant(live, "kestrel")
-    client = Warrant("http://testserver", api_key=key["X-API-Key"], http_client=live)
+    client = Probative("http://testserver", api_key=key["X-API-Key"], http_client=live)
     path = tmp_path / "complaints.md"
     path.write_text("# Complaints\n\n## Acknowledgement\nWe acknowledge complaints within 2 business days.")
     uploaded = client.upload_document(path, acl_groups=["ops"])
@@ -70,10 +70,10 @@ def test_python_sdk_end_to_end(live, tmp_path):
     assert client.verify_receipt(answer["receipt"])["currency"]["current"] is True
     assert client.get_receipt(answer["receipt"]["id"])["verification_status"] == "verified"
     token = client.create_user_token("u-1", groups=[])["token"]
-    user = Warrant("http://testserver", token=token, http_client=live)
+    user = Probative("http://testserver", token=token, http_client=live)
     assert user.ask("How quickly do we acknowledge complaints?")["abstained"] is True   # not in group 'ops'
     try:
         user.list_documents()
         raise AssertionError("expected 403")
-    except WarrantError as e:
+    except ProbativeError as e:
         assert e.status == 403

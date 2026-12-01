@@ -2,7 +2,7 @@
 Answer receipts: read, list, verify, and the public keys that verify them.
 
 Verification has two independent parts:
-  signature  was this receipt issued by Warrant, unmodified? (offline-checkable)
+  signature  was this receipt issued by Probative, unmodified? (offline-checkable)
   currency   do the cited passages still exist in the current revisions of
              their documents? (needs the tenant's live data)
 """

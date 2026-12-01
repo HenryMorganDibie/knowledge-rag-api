@@ -3,7 +3,7 @@ Receipt signing: Ed25519 over the canonical JSON of the receipt payload.
 
 Canonical JSON = keys sorted, no insignificant whitespace, UTF-8, no ASCII
 escaping. Anyone holding the public key (GET /v1/receipts/public-keys) can
-verify a receipt offline, without trusting or even contacting Warrant.
+verify a receipt offline, without trusting or even contacting Probative.
 """
 
 import base64
@@ -22,7 +22,7 @@ from core.config import settings
 from core.logger import get_logger
 
 logger = get_logger(__name__)
-PAYLOAD_VERSION = "warrant.receipt.v1"
+PAYLOAD_VERSION = "probative.receipt.v1"
 
 
 def canonical_json(payload: dict) -> bytes:

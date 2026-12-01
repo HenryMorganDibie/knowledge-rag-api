@@ -1,5 +1,5 @@
 /**
- * Warrant TypeScript SDK.
+ * Probative TypeScript SDK.
  * Receipts are verified with Ed25519 over canonical JSON (sorted keys, no
  * whitespace), byte-for-byte identical to the server's Python canonicaliser.
  */
@@ -48,7 +48,7 @@ export interface PublicKeySet {
   keys: Array<{ kid: string; x: string; public_key_base64?: string; status: string }>;
 }
 
-export class WarrantError extends Error {
+export class ProbativeError extends Error {
   status: number;
   detail: unknown;
 
@@ -59,19 +59,19 @@ export class WarrantError extends Error {
   }
 }
 
-export interface WarrantOptions {
+export interface ProbativeOptions {
   baseUrl: string;
   apiKey?: string;
   token?: string;
   fetch?: typeof fetch;
 }
 
-export class Warrant {
+export class Probative {
   private baseUrl: string;
   private headers: Record<string, string>;
   private fetchImpl: typeof fetch;
 
-  constructor(opts: WarrantOptions) {
+  constructor(opts: ProbativeOptions) {
     if (!opts.apiKey && !opts.token) throw new Error("apiKey or token is required");
     this.baseUrl = opts.baseUrl.replace(/\/+$/, "");
     this.headers = opts.apiKey ? { "X-API-Key": opts.apiKey } : { Authorization: `Bearer ${opts.token}` };
@@ -89,7 +89,7 @@ export class Warrant {
     const res = await this.fetchImpl(this.baseUrl + path, { method, headers, body: payload, ...init });
     const text = await res.text();
     const data = text ? JSON.parse(text) : null;
-    if (!res.ok) throw new WarrantError(res.status, data?.detail ?? text);
+    if (!res.ok) throw new ProbativeError(res.status, data?.detail ?? text);
     return data as T;
   }
 
@@ -205,7 +205,7 @@ export async function verifyMerkleProof(leafHash: string, proof: Array<{ positio
   return hex(node.buffer as ArrayBuffer) === root;
 }
 
-/** Verify a Warrant-Signature webhook header (t=<unix>,v1=<hex HMAC-SHA256>) over the raw body. */
+/** Verify a Probative-Signature webhook header (t=<unix>,v1=<hex HMAC-SHA256>) over the raw body. */
 export async function verifyWebhook(secret: string, rawBody: string, header: string, toleranceSeconds = 300,
                                     nowSeconds = Math.floor(Date.now() / 1000)): Promise<boolean> {
   const parts = Object.fromEntries(header.split(",").map((p) => p.split("=", 2) as [string, string]));

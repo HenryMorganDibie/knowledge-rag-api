@@ -227,7 +227,7 @@ export function Playground({ collections }: { collections: Exchange<CollectionsR
   return (
     <>
       <div className="page-head">
-        <h1>Try Warrant</h1>
+        <h1>Try Probative</h1>
         <p>
           Ask a question against a sample collection. <code>POST /sandbox/ask</code> retrieves passages, fuses rankings, enforces ACLs,
           answers with a citation after every sentence, verifies each claim against its source, and returns a signed receipt.

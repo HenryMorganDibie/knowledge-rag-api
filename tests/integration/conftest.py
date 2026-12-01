@@ -34,6 +34,7 @@ async def _reset_schema() -> None:
         if not exists:
             await conn.execute(text(f"CREATE ROLE {APP_ROLE} LOGIN NOSUPERUSER PASSWORD '{APP_ROLE}'"))
         await conn.execute(text("DROP SCHEMA IF EXISTS public CASCADE"))
+        await conn.execute(text("DROP SCHEMA IF EXISTS warrant CASCADE"))   # private-schema test leftovers
         await conn.execute(text(f"CREATE SCHEMA public AUTHORIZATION {APP_ROLE}"))
         await conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
         await conn.execute(text("CREATE EXTENSION IF NOT EXISTS pg_trgm"))

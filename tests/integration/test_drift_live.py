@@ -87,7 +87,7 @@ def test_withdrawal_invalidates_every_answer_citing_the_document(live):
 def test_webhooks_are_signed_and_only_sent_for_subscribed_events(live, receiver):
     received, _ = receiver
     _, key = create_tenant(live, "kestrel")
-    hook = live.post("/v1/webhooks", headers=key, json={"url": "https://hooks.example.com/warrant"}).json()
+    hook = live.post("/v1/webhooks", headers=key, json={"url": "https://hooks.example.com/probative"}).json()
     secret = hook["secret"]
     put_doc(live, key, "complaints", "Complaints Handling Procedure", COMPLAINTS)
     ask(live, key, "How quickly do we acknowledge a complaint?")
@@ -100,9 +100,9 @@ def test_webhooks_are_signed_and_only_sent_for_subscribed_events(live, receiver)
             COMPLAINTS.replace("within 2 business days", "within 1 business day") + "\n## Scope\nApplies to all brands.")
     assert len(received) == 1
     req = received[0]
-    assert req.headers["warrant-event"] == "drift.detected"
-    assert webhooks.verify_signature_header(secret, req.content, req.headers["warrant-signature"])
-    assert not webhooks.verify_signature_header("whsec_wrong", req.content, req.headers["warrant-signature"])
+    assert req.headers["probative-event"] == "drift.detected"
+    assert webhooks.verify_signature_header(secret, req.content, req.headers["probative-signature"])
+    assert not webhooks.verify_signature_header("whsec_wrong", req.content, req.headers["probative-signature"])
     body = json.loads(req.content)
     assert body["data"]["receipts_affected"] == 1 and body["data"]["document"]["external_id"] == "complaints"
 

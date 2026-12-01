@@ -1,7 +1,7 @@
 {
-  "name": "@warrant/sdk",
+  "name": "@probative/sdk",
   "version": "0.1.0",
-  "description": "TypeScript client for the Warrant knowledge intelligence API, with offline receipt verification.",
+  "description": "TypeScript client for the Probative knowledge intelligence API, with offline receipt verification.",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

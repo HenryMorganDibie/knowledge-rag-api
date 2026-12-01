@@ -17,10 +17,11 @@ TENANT = uuid.uuid4()
 def test_api_keys_are_random_prefixed_and_hashed():
     k1, p1, h1 = generate_api_key()
     k2, p2, _ = generate_api_key()
-    assert k1.startswith(f"wrt_{p1}_") and k1 != k2 and p1 != p2
+    assert k1.startswith(f"prb_{p1}_") and k1 != k2 and p1 != p2
     assert h1 == auth.hash_secret(k1) and k1 not in h1
     assert auth._parse_api_key(k1) == p1
-    assert auth._parse_api_key("wrt_onlyprefix") is None
+    assert auth._parse_api_key("prb_onlyprefix") is None
+    assert auth._parse_api_key("wrt_legacy1_secret") == "legacy1"      # pre-rename keys keep working
 
 
 def test_user_token_round_trip_and_tamper_detection():

@@ -124,7 +124,7 @@ export function Intelligence() {
         <h1>Contradiction scan</h1>
         <p>
           Compliance libraries contradict themselves: a bulletin changes a retention period and the schedule it supersedes is
-          never reissued. Warrant finds statements in different documents that disagree, and tracks which past answers each
+          never reissued. Probative finds statements in different documents that disagree, and tracks which past answers each
           document change invalidates.
         </p>
       </div>
@@ -166,7 +166,7 @@ export function Intelligence() {
       <section className="card">
         <div className="card-title"><h2>Drift</h2></div>
         <p style={{ maxWidth: "80ch" }}>
-          Every answer's receipt records the content hash of each passage it cited. When a document is revised, Warrant compares
+          Every answer's receipt records the content hash of each passage it cited. When a document is revised, Probative compares
           passage hashes inside the publish transaction: only answers whose cited passage changed are marked stale, a drift
           event lists them, and a signed <code>drift.detected</code> webhook goes out. Try it in the sandbox: ask
           “How quickly do we acknowledge a complaint?”, open the <em>Verification &amp; receipt</em> tab, and simulate the pending policy change.

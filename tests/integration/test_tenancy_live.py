@@ -95,7 +95,7 @@ def test_key_scopes_and_revocation(live):
 
     assert live.delete(f"/v1/keys/{r.json()['id']}", headers=key).status_code == 200
     assert live.post("/v1/retrieve", headers=query_only, json={"query": "anything"}).status_code == 401
-    assert live.post("/v1/retrieve", headers={"X-API-Key": "wrt_nope_bad"}, json={"query": "x"}).status_code == 401
+    assert live.post("/v1/retrieve", headers={"X-API-Key": "prb_nope_bad"}, json={"query": "x"}).status_code == 401
     assert live.post("/v1/admin/tenants", headers=key, json={"slug": "evil", "name": "x"}).status_code == 401
 
 

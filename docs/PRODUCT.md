@@ -1,8 +1,8 @@
-# Warrant: product brief
+# Probative: product brief
 
 ## One line
 
-Warrant answers questions from an organisation's own policies and proves every answer: each sentence is verified against
+Probative answers questions from an organisation's own policies and proves every answer: each sentence is verified against
 the passage it cites, each answer gets a signed receipt, and past answers are flagged the moment a cited policy changes.
 
 ## The problem
@@ -34,7 +34,7 @@ block real adoption:
    and the buyer (Head of Compliance / MLRO) values evidence over fluency.
 2. **Legal**: in-house legal and mid-market firms; matter-scoped knowledge via iManage and NetDocuments.
 3. **Education**: accreditation evidence, handbooks and institutional policy via Canvas.
-4. **Embedded**: GRC, practice-management and LMS vendors embed Warrant through the API and SDKs (revenue share).
+4. **Embedded**: GRC, practice-management and LMS vendors embed Probative through the API and SDKs (revenue share).
 
 ## Pricing (starting hypothesis)
 

@@ -1,5 +1,5 @@
 // Run: node --experimental-strip-types --test test/*.test.ts
-// Cross-language vectors are produced by the Python test suite (tests/unit/test_sdk.py) via WARRANT_VECTORS.
+// Cross-language vectors are produced by the Python test suite (tests/unit/test_sdk.py) via PROBATIVE_VECTORS.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -10,7 +10,7 @@ test("canonical JSON sorts keys and drops whitespace", () => {
     '{"a":[true,null,"x"],"b":1,"c":{"y":"\\n\\"","z":"é"}}');
 });
 
-const vectorsPath = process.env.WARRANT_VECTORS;
+const vectorsPath = process.env.PROBATIVE_VECTORS;
 if (vectorsPath) {
   const v = JSON.parse(readFileSync(vectorsPath, "utf8"));
 

@@ -40,13 +40,13 @@ def test_memo_transaction_matches_reference_implementation():
     solders = pytest.importorskip("solders.transaction")
     key = Ed25519PrivateKey.from_private_bytes(os.urandom(32))
     tx, signature = solana.sign_transaction(key, solana.memo_message(solana.public_key(key), os.urandom(32),
-                                                                     b"warrant:v1:" + b"ab" * 32 + b":3"))
+                                                                     b"probative:v1:" + b"ab" * 32 + b":3"))
     parsed = solders.Transaction.from_bytes(tx)
     parsed.verify()                                            # raises if the signature is invalid
     assert str(parsed.signatures[0]) == signature
     assert str(parsed.message.account_keys[1]) == solana.MEMO_PROGRAM_ID
     ix = parsed.message.instructions[0]
-    assert ix.program_id_index == 1 and list(ix.accounts) == [0] and bytes(ix.data).startswith(b"warrant:v1:")
+    assert ix.program_id_index == 1 and list(ix.accounts) == [0] and bytes(ix.data).startswith(b"probative:v1:")
 
 
 @pytest.mark.asyncio
@@ -64,8 +64,8 @@ async def test_submit_memo_uses_rpc_and_checks_signature():
         return httpx.Response(200, json={"jsonrpc": "2.0", "id": 1, "result": solana.b58encode(raw[1:65])})
 
     rpc = solana.SolanaRPC("https://rpc.example", transport=httpx.MockTransport(handler))
-    sig = await solana.submit_memo(rpc, key, "warrant:v1:root:1")
-    assert sig == solana.b58encode(sent["tx"][1:65]) and b"warrant:v1:root:1" in sent["tx"]
+    sig = await solana.submit_memo(rpc, key, "probative:v1:root:1")
+    assert sig == solana.b58encode(sent["tx"][1:65]) and b"probative:v1:root:1" in sent["tx"]
 
     failing = solana.SolanaRPC("https://rpc.example", transport=httpx.MockTransport(
         lambda r: httpx.Response(200, json={"jsonrpc": "2.0", "id": 1, "error": {"message": "blockhash not found"}})))

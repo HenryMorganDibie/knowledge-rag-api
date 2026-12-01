@@ -1,9 +1,9 @@
 """
-Authentication and authorisation for Warrant.
+Authentication and authorisation for Probative.
 
 Three kinds of credential resolve to a Principal (tenant + scopes + identity):
 
-1. Tenant API key  `wrt_<prefix>_<secret>`  (X-API-Key or Authorization: Bearer)
+1. Tenant API key  `prb_<prefix>_<secret>`  (X-API-Key or Authorization: Bearer)
    Server-to-server. May assert end-user ACL groups in a request body, because
    the tenant's backend has authenticated its own user.
 2. End-user token  (JWT, HS256, minted by POST /v1/auth/user-tokens)
@@ -34,9 +34,12 @@ from core.config import settings
 from core.database import AsyncSessionLocal, database_configured, tenant_session
 from core.models import DEFAULT_TENANT_ID, ApiKey, Tenant, utcnow
 
-API_KEY_PREFIX = "wrt_"
-TOKEN_ISSUER = "warrant"
-TOKEN_AUDIENCE = "warrant-api"
+API_KEY_PREFIX = "prb_"
+# Keys issued before the rename to Probative keep working.
+LEGACY_API_KEY_PREFIXES = ("wrt_",)
+ACCEPTED_KEY_PREFIXES = (API_KEY_PREFIX,) + LEGACY_API_KEY_PREFIXES
+TOKEN_ISSUER = "probative"
+TOKEN_AUDIENCE = "probative-api"
 
 ALL_SCOPES: FrozenSet[str] = frozenset({
     "query",        # retrieve, ask, verify receipts
@@ -112,9 +115,10 @@ def generate_api_key() -> Tuple[str, str, str]:
 
 
 def _parse_api_key(credential: str) -> Optional[str]:
-    if not credential.startswith(API_KEY_PREFIX):
+    used = next((p for p in ACCEPTED_KEY_PREFIXES if credential.startswith(p)), None)
+    if used is None:
         return None
-    rest = credential[len(API_KEY_PREFIX):]
+    rest = credential[len(used):]
     prefix, sep, secret = rest.partition("_")
     if not sep or not prefix or not secret or len(prefix) > 16:
         return None
@@ -201,7 +205,7 @@ async def authenticate(request: Request) -> Optional[Principal]:
         return None
     if _is_platform_key(credential):
         return Principal(tenant_id=DEFAULT_TENANT_ID, kind="platform_admin", scopes=ALL_SCOPES)
-    if credential.startswith(API_KEY_PREFIX):
+    if credential.startswith(ACCEPTED_KEY_PREFIXES):
         return await _api_key_principal(credential)
     if credential.count(".") == 2:
         return _user_token_principal(credential)

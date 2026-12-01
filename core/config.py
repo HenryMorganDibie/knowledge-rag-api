@@ -1,5 +1,5 @@
 """
-Central configuration for Warrant: all settings are loaded from environment
+Central configuration for Probative: all settings are loaded from environment
 variables. Swap DATABASE_URL from local PostgreSQL to Aurora by changing the env var.
 """
 
@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     # live endpoints return 503 and the demo mode remains available.
     DATABASE_URL: str = ""
     # Optional search_path for every connection, e.g. "warrant,extensions" to keep
-    # Warrant's tables in a private schema (on Supabase: out of the public REST API).
+    # Probative's tables in a private schema (on Supabase: out of the public REST API).
     DATABASE_SEARCH_PATH: str = ""
     DATABASE_POOL_SIZE: int = 10
     DATABASE_MAX_OVERFLOW: int = 20

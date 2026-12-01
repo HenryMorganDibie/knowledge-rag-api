@@ -1,4 +1,4 @@
-// Typed client for the Warrant API: the public sandbox (/sandbox/*) and, with a workspace key,
+// Typed client for the Probative API: the public sandbox (/sandbox/*) and, with a workspace key,
 // the console endpoints (/v1/*). Types mirror the backend models.
 
 const configured = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim();
@@ -359,7 +359,7 @@ export async function call<T>(method: Method, path: string, body?: unknown, sign
 
 export function curlFor(method: string, path: string, body?: unknown, auth?: boolean): string {
   const parts = [`curl -X ${method} '${API_BASE || "https://YOUR-API-HOST"}${path}'`];
-  if (auth) parts.push(`-H "Authorization: Bearer $WARRANT_KEY"`);
+  if (auth) parts.push(`-H "Authorization: Bearer $PROBATIVE_KEY"`);
   if (body !== undefined) {
     parts.push(`-H 'Content-Type: application/json'`);
     parts.push(`-d '${JSON.stringify(body).replace(/'/g, "'\\''")}'`);

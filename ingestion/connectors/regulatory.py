@@ -6,7 +6,7 @@ Regulatory change feeds.
 - RSS / Atom: most regulators publish one (bulletins, enforcement actions,
   guidance). Item content is ingested; optionally the linked page as well.
 
-Feeds are ordinary documents in Warrant, so contradiction detection can set a
+Feeds are ordinary documents in Probative, so contradiction detection can set a
 new rule against the internal policy it affects, and drift tracking sees
 every amendment.
 """
