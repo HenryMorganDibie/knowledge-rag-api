@@ -73,13 +73,24 @@ class Settings(BaseSettings):
     # Google Gemini (Gemini API keys from Google AI Studio). GEMINI_FALLBACK_MODELS
     # are tried in order when the primary model is overloaded or retired.
     GEMINI_API_KEY: str = ""
-    GEMINI_MODEL: str = "gemini-3.8-flash"
-    GEMINI_FALLBACK_MODELS: str = "gemini-flash-latest,gemini-3.5-flash,gemini-flash-lite-latest"
+    # "auto" picks the newest stable Flash model from the live model list (cached), then Flash-Lite as the
+    # fast fallback. Flash is the right tier for grounded answers and claim checks: Pro costs roughly 10x
+    # more per answer and is slower. Name a model explicitly to pin it.
+    GEMINI_MODEL: str = "auto"
+    GEMINI_FALLBACK_MODELS: str = "gemini-flash-latest,gemini-3.8-flash,gemini-3.5-flash,gemini-flash-lite-latest"
     GEMINI_EMBEDDING_MODEL: str = "gemini-embedding-001"
     GEMINI_BASE_URL: str = "https://generativelanguage.googleapis.com/v1beta"
     # If the configured model is unavailable, answer extractively (still verified
     # and receipted) instead of failing the request.
     LLM_FALLBACK_EXTRACTIVE: bool = True
+    # Groq (OpenAI-compatible). Usable as the primary (LLM_PROVIDER=groq) or as a fallback provider.
+    GROQ_API_KEY: str = ""
+    GROQ_MODEL: str = "openai/gpt-oss-120b"
+    GROQ_FALLBACK_MODELS: str = "qwen/qwen3.8-27b,openai/gpt-oss-20b"
+    GROQ_BASE_URL: str = "https://api.groq.com/openai/v1"
+    GROQ_REASONING_EFFORT: str = "low"      # gpt-oss: low keeps latency down; grounding does the heavy lifting
+    # Providers tried in order when the primary fails, e.g. "groq". Extractive answers remain the last resort.
+    LLM_FALLBACK_PROVIDERS: str = ""
     PROVIDER_TIMEOUT_SECONDS: float = 25.0
 
     # LLM (orchestrator, OpenAI provider)

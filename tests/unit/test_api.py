@@ -141,7 +141,7 @@ def test_integration_status_without_config(client):
     states = {i["key"]: i["state"] for i in body["integrations"]}
     assert states == {
         "document360": "unavailable", "microsoft_graph": "unavailable", "postgres": "unavailable",
-        "pgvector": "unavailable", "embeddings": "unavailable", "object_storage": "unavailable", "demo_kb": "demo",
+        "pgvector": "unavailable", "embeddings": "unavailable", "llm": "unavailable", "object_storage": "unavailable", "demo_kb": "demo",
     }
     assert body["live_query_ready"] is False
 

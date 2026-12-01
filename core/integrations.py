@@ -166,6 +166,37 @@ async def check_embeddings() -> dict:
                    latency_ms=ms, facts=facts)
 
 
+async def check_llm() -> dict:
+    """Answer models: the provider chain and the models each will try, without spending tokens."""
+    from core.errors import UpstreamUnavailable
+    from providers.llm import ChainLLM, get_llm
+    try:
+        llm = get_llm()
+    except UpstreamUnavailable as e:
+        return _result("llm", "Answer model", UNAVAILABLE, f"{e.reason}.")
+    if not llm.generative:
+        return _result("llm", "Answer model (extractive)", CONNECTED,
+                       "Answers are composed verbatim from evidence; no model is called.", checked="in-process",
+                       facts={"chain": [{"provider": "extractive", "models": []}]})
+    providers = llm.providers if isinstance(llm, ChainLLM) else [llm]
+
+    async def probe() -> dict:
+        chain = []
+        for p in providers:
+            models = await p.resolve_models() if hasattr(p, "resolve_models") else [p.model]
+            chain.append({"provider": p.name, "models": models[:4]})
+        return {"chain": chain, "extractive_fallback": settings.LLM_FALLBACK_EXTRACTIVE}
+
+    facts, err, ms = await _timed(probe)
+    if err is not None:
+        return _result("llm", "Answer model", DISCONNECTED, f"Model resolution failed: {_describe_error(err)}.",
+                       latency_ms=ms)
+    first = facts["chain"][0]
+    names = " then ".join(f"{c['provider']} ({c['models'][0] if c['models'] else '?'})" for c in facts["chain"])
+    return _result("llm", f"Answer model ({first['provider']}: {first['models'][0] if first['models'] else '?'})",
+                   CONNECTED, f"Provider chain: {names}.", checked="model list", latency_ms=ms, facts=facts)
+
+
 async def check_object_storage() -> dict:
     name = "Object storage (S3 / MinIO)"
     has_static_keys = bool(settings.AWS_ACCESS_KEY_ID and settings.AWS_SECRET_ACCESS_KEY)
@@ -291,11 +322,11 @@ async def collect_status(force: bool = False) -> dict:
         if not force and _cache["value"] is not None and age < settings.INTEGRATION_STATUS_CACHE_SECONDS:
             return {**_cache["value"], "cached": True, "cache_age_seconds": round(age, 1)}
 
-        db, emb, s3, d360, graph = await asyncio.gather(
-            check_database(), check_embeddings(), check_object_storage(),
+        db, emb, llm, s3, d360, graph = await asyncio.gather(
+            check_database(), check_embeddings(), check_llm(), check_object_storage(),
             check_document360(), check_microsoft_graph(),
         )
-        integrations = [d360, graph, *db, emb, s3, check_demo()]
+        integrations = [d360, graph, *db, emb, llm, s3, check_demo()]
         live_ready = all(i["state"] == CONNECTED for i in integrations if i["key"] in ("postgres", "pgvector", "embeddings"))
         value = {
             "checked_at": datetime.now(timezone.utc).isoformat(),

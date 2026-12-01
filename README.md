@@ -285,7 +285,10 @@ See `.env.example`. The most important settings:
 | `DATABASE_URL` | PostgreSQL with pgvector (asyncpg URL), as a non-superuser role |
 | `SECRET_KEY`, `RECEIPT_SIGNING_KEY` | Token and receipt keys (set both in production; the receipt key is a base64 32-byte seed) |
 | `SERVICE_API_KEY` | Platform admin key |
-| `EMBEDDING_PROVIDER`, `LLM_PROVIDER` | `openai`/`local`; `openai`/`anthropic`/`extractive` |
+| `EMBEDDING_PROVIDER`, `LLM_PROVIDER` | `openai`/`gemini`/`local`; `gemini`/`groq`/`openai`/`anthropic`/`extractive` |
+| `GEMINI_MODEL` | `auto` (default) picks the newest stable Flash model from Google's live list, then Flash-Lite; or pin a model name |
+| `GROQ_API_KEY`, `GROQ_MODEL`, `GROQ_FALLBACK_MODELS` | Groq models (default `openai/gpt-oss-120b`, then `qwen/qwen3.8-27b`, `openai/gpt-oss-20b`) |
+| `LLM_FALLBACK_PROVIDERS` | Providers tried when the primary fails, e.g. `groq`; extractive answers remain the last resort |
 | `VERIFIER`, `VERIFICATION_MODE` | `auto`/`lexical`/`llm`; `strict`/`annotate` |
 | `SCHEDULER_ENABLED` or cron on `POST /v1/admin/scheduler/tick` | Connector syncs, webhook retries, anchoring |
 | `ANCHORING_ENABLED`, `SOLANA_RPC_URL`, `SOLANA_NETWORK`, `SOLANA_ANCHOR_KEYPAIR` | On-chain anchoring |
