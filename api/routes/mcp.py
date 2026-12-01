@@ -55,6 +55,10 @@ QUERY_SCHEMA = {
     "properties": {
         "query": {"type": "string", "description": "The question, in natural language.", "maxLength": 1000},
         "top_k": {"type": "integer", "minimum": 1, "maximum": 20, "default": 5},
+        "sources": {"type": "array", "items": {"type": "string"}, "maxItems": 20,
+                    "description": "Only use evidence from these registered source keys."},
+        "as_of": {"type": "string", "format": "date-time",
+                  "description": "Evaluate document effective dates at this instant (default now)."},
     },
     "required": ["query"],
 }
@@ -65,7 +69,9 @@ TOOLS: List[dict] = [
           "verified against it; unsupported sentences are removed. Returns the answer, citations (document, "
           "section, page, revision) and a signed receipt ID. Abstains when the knowledge base lacks evidence.",
           {**QUERY_SCHEMA, "properties": {**QUERY_SCHEMA["properties"], "verification": {
-              "type": "string", "enum": ["strict", "annotate"], "default": "strict"}}}, "query"),
+              "type": "string", "enum": ["strict", "annotate"], "default": "strict"}, "reconcile": {
+              "type": "string", "enum": ["auto", "report", "off"], "default": "auto",
+              "description": "When sources disagree: auto sets aside lower-precedence passages."}}}, "query"),
     _tool("search_knowledge", "Search the knowledge base",
           "Hybrid semantic and keyword search. Returns the most relevant passages with document title, section "
           "path, page and revision. Use for browsing or when you need the raw text.", QUERY_SCHEMA, "query"),
@@ -108,20 +114,24 @@ async def _call_tool(name: str, args: Dict[str, Any], principal: Principal) -> d
 
 
 async def _ask(ctx: Context, args: dict) -> dict:
-    result = await run_ask(AskRequest(**{k: v for k, v in args.items() if k in ("query", "top_k", "verification")}), ctx)
+    result = await run_ask(AskRequest(**{k: v for k, v in args.items() if k in ("query", "top_k", "verification", "sources", "as_of", "reconcile")}), ctx)
     receipt = result["receipt"]
     summary = {
         "answer": result["answer"], "abstained": result["abstained"],
         "verification": {k: result["verification"][k] for k in ("status", "claims_total", "claims_supported")},
-        "citations": [{k: c.get(k) for k in ("index", "document_title", "section_path", "page", "revision_number",
-                                             "excerpt")} for c in result["citations"]],
+        "citations": [{**{k: c.get(k) for k in ("index", "document_title", "section_path", "page", "revision_number",
+                                                "excerpt", "record")},
+                       "source": {k: (c.get("source") or {}).get(k) for k in ("key", "kind", "authority", "retrieved_at")}}
+                      for c in result["citations"]],
+        "reconciliation": {"set_aside": len(result["reconciliation"]["excluded"]),
+                           "unresolved_conflicts": result["reconciliation"]["unresolved"]},
         "receipt_id": receipt["id"],
     }
     return {"content": _text(summary), "structuredContent": {**summary, "receipt": receipt}}
 
 
 async def _search(ctx: Context, args: dict) -> dict:
-    result = await run_retrieve(RetrieveRequest(**{k: v for k, v in args.items() if k in ("query", "top_k")}), ctx)
+    result = await run_retrieve(RetrieveRequest(**{k: v for k, v in args.items() if k in ("query", "top_k", "sources", "as_of")}), ctx)
     passages = [{k: c.get(k) for k in ("document_title", "section_path", "page", "revision_number", "content",
                                        "external_id")} for c in result["chunks"]]
     return {"content": _text({"passages": passages}), "structuredContent": {"passages": passages}}

@@ -22,7 +22,9 @@ from core.config import settings
 from core.logger import get_logger
 
 logger = get_logger(__name__)
-PAYLOAD_VERSION = "probative.receipt.v1"
+PAYLOAD_VERSION = "probative.receipt.v2"
+# v2 adds per-citation provenance (source, authority, locator, retrieval time) and the reconciliation digest.
+SUPPORTED_PAYLOAD_VERSIONS = ("probative.receipt.v1", "probative.receipt.v2")
 
 
 def canonical_json(payload: dict) -> bytes:
@@ -132,5 +134,6 @@ def public_key_set() -> dict:
         keys.append({"kid": kid, "kty": "OKP", "crv": "Ed25519", "alg": "EdDSA", "use": "sig",
                      "x": _b64url(raw), "public_key_base64": base64.b64encode(raw).decode(),
                      "status": "current" if kid == current_id else "retired"})
-    return {"payload_version": PAYLOAD_VERSION, "canonicalization": "JSON, sorted keys, separators (',', ':'), UTF-8",
+    return {"payload_version": PAYLOAD_VERSION, "supported_payload_versions": list(SUPPORTED_PAYLOAD_VERSIONS),
+            "canonicalization": "JSON, sorted keys, separators (',', ':'), UTF-8",
             "keys": keys}

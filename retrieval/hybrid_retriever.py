@@ -60,14 +60,28 @@ _SELECT = """
     c.revision_id::text AS revision_id,
     c.content, c.content_hash, c.section_path, c.heading, c.chunk_type, c.acl_groups, c.metadata,
     s.title AS document_title, s.url AS document_url, s.external_id, s.source_type,
-    r.revision_number
+    s.effective_from, s.effective_to, s.supersedes, s.metadata AS document_metadata,
+    r.revision_number, r.provenance, r.ingested_at,
+    src.key AS source_key, src.name AS source_name, src.kind AS source_kind, src.authority,
+    src.authority_label, src.jurisdiction, src.licence
 """
+# Documents outside their effective window at `as_of` are not evidence. Unattributed documents rank at the
+# default authority (50).
 _FROM = """
     FROM document_chunks c
     JOIN document_sources s ON s.id = c.source_id
     JOIN document_revisions r ON r.id = c.revision_id
+    LEFT JOIN sources src ON src.id = s.registry_source_id
     WHERE c.tenant_id = :tenant_id AND s.is_active
+      AND (s.effective_from IS NULL OR s.effective_from <= :as_of)
+      AND (s.effective_to IS NULL OR s.effective_to > :as_of)
 """
+
+
+def _source_clause(source_keys: Optional[List[str]]) -> tuple[str, dict]:
+    if not source_keys:
+        return "", {}
+    return "AND src.key = ANY(:source_keys)", {"source_keys": list(source_keys)}
 
 
 @dataclass
@@ -91,6 +105,15 @@ class RetrievedChunk:
     document_url: Optional[str] = None
     external_id: Optional[str] = None
     source_type: Optional[str] = None
+    extra: dict = field(default_factory=dict)
+
+
+_EXTRA = ("effective_from", "effective_to", "supersedes", "document_metadata", "provenance", "ingested_at",
+          "source_key", "source_name", "source_kind", "authority", "authority_label", "jurisdiction", "licence")
+
+
+def _iso(v):
+    return v.replace(microsecond=0).isoformat() + "Z" if v is not None else None
 
 
 def _from_row(row, **scores) -> "RetrievedChunk":
@@ -100,7 +123,7 @@ def _from_row(row, **scores) -> "RetrievedChunk":
         acl_groups=row["acl_groups"] or [], metadata=row["metadata"] or {},
         revision_id=row["revision_id"], revision_number=row["revision_number"], content_hash=row["content_hash"],
         document_title=row["document_title"], document_url=row["document_url"], external_id=row["external_id"],
-        source_type=row["source_type"], **scores,
+        source_type=row["source_type"], extra={k: row[k] for k in _EXTRA if k in row}, **scores,
     )
 
 
@@ -113,6 +136,8 @@ async def retrieve(
     bm25_top_k: int = None,
     diagnostics: bool = False,
     tenant_id=None,
+    source_keys: Optional[List[str]] = None,
+    as_of=None,
 ) -> dict:
     """
     Main retrieval entry point.
@@ -125,14 +150,17 @@ async def retrieve(
     vector_top_k = vector_top_k or settings.RETRIEVAL_VECTOR_TOP_K
     bm25_top_k = bm25_top_k or settings.RETRIEVAL_BM25_TOP_K
 
+    from core.models import utcnow
+    scope = {"source_keys": source_keys, "as_of": as_of or utcnow()}
+
     # 1. Embed query
     query_embedding = await embed_query(query)
 
     # 2. Vector search
-    vector_hits = await _vector_search(db, query_embedding, vector_top_k, acl_groups, tenant_id)
+    vector_hits = await _vector_search(db, query_embedding, vector_top_k, acl_groups, tenant_id, **scope)
 
     # 3. BM25 full-text search
-    bm25_hits = await _bm25_search(db, query, bm25_top_k, acl_groups, tenant_id)
+    bm25_hits = await _bm25_search(db, query, bm25_top_k, acl_groups, tenant_id, **scope)
 
     # 4. RRF merge
     merged = _reciprocal_rank_fusion(vector_hits, bm25_hits)
@@ -173,14 +201,18 @@ async def _vector_search(
     top_k: int,
     acl_groups: Optional[List[str]],
     tenant_id,
+    source_keys: Optional[List[str]] = None,
+    as_of=None,
 ) -> List[RetrievedChunk]:
     """Cosine similarity search via pgvector HNSW index, scoped to one tenant."""
     embedding_str = "[" + ",".join(str(v) for v in embedding) + "]"
     acl_clause, acl_params = _acl_clause(acl_groups)
-    params: dict = {"embedding": embedding_str, "top_k": top_k, "tenant_id": str(tenant_id), **acl_params}
+    src_clause, src_params = _source_clause(source_keys)
+    params: dict = {"embedding": embedding_str, "top_k": top_k, "tenant_id": str(tenant_id), "as_of": as_of,
+                    **acl_params, **src_params}
     sql = text(f"""
         SELECT {_SELECT}, 1 - (c.embedding <=> CAST(:embedding AS vector)) AS vector_score
-        {_FROM} {acl_clause}
+        {_FROM} {acl_clause} {src_clause}
         ORDER BY c.embedding <=> CAST(:embedding AS vector)
         LIMIT :top_k
     """)
@@ -194,16 +226,20 @@ async def _bm25_search(
     top_k: int,
     acl_groups: Optional[List[str]],
     tenant_id,
+    source_keys: Optional[List[str]] = None,
+    as_of=None,
 ) -> List[RetrievedChunk]:
     """Full-text search using PostgreSQL tsvector + ts_rank (BM25-style ranking, not true BM25)."""
     acl_clause, acl_params = _acl_clause(acl_groups)
-    params: dict = {"query": query, "top_k": top_k, "tenant_id": str(tenant_id), **acl_params}
+    src_clause, src_params = _source_clause(source_keys)
+    params: dict = {"query": query, "top_k": top_k, "tenant_id": str(tenant_id), "as_of": as_of,
+                    **acl_params, **src_params}
     sql = text(f"""
         SELECT {_SELECT},
             ts_rank(to_tsvector('english', c.content), plainto_tsquery('english', :query)) AS bm25_score
         {_FROM}
           AND to_tsvector('english', c.content) @@ plainto_tsquery('english', :query)
-          {acl_clause}
+          {acl_clause} {src_clause}
         ORDER BY bm25_score DESC
         LIMIT :top_k
     """)
@@ -269,4 +305,31 @@ def _chunk_to_dict(chunk: RetrievedChunk) -> dict:
         "document_url": chunk.document_url,
         "external_id": chunk.external_id,
         "page": (chunk.metadata or {}).get("page"),
+        "locator": (chunk.metadata or {}).get("locator"),
+        "source": _source_view(chunk),
+    }
+
+
+def _source_view(chunk: RetrievedChunk) -> dict:
+    """The provenance chain of one passage: registry source, document validity, revision envelope."""
+    x = chunk.extra or {}
+    prov = x.get("provenance") or {}
+    authority = x.get("authority")
+    return {
+        "key": x.get("source_key"),
+        "name": x.get("source_name"),
+        "kind": x.get("source_kind") or ("connector" if chunk.source_type not in ("api", "upload", None) else "documents"),
+        "authority": 50 if authority is None else authority,
+        "authority_label": x.get("authority_label"),
+        "jurisdiction": x.get("jurisdiction"),
+        "licence": x.get("licence"),
+        "source_type": chunk.source_type,
+        "effective_from": _iso(x.get("effective_from")),
+        "effective_to": _iso(x.get("effective_to")),
+        "supersedes": list(x.get("supersedes") or []),
+        "retrieved_at": prov.get("retrieved_at") or _iso(x.get("ingested_at")),
+        "method": prov.get("method"),
+        "upstream_url": prov.get("upstream_url"),
+        "upstream_version": prov.get("upstream_version"),
+        "record": (x.get("document_metadata") or {}).get("record"),
     }

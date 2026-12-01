@@ -31,6 +31,17 @@ def _after_publish(result: dict, background: BackgroundTasks, ctx: Context) -> d
     return result
 
 
+async def _registry_id(ctx: Context, key: Optional[str]) -> Optional[uuid.UUID]:
+    if not key:
+        return None
+    from core.models import Source
+    found = (await ctx.db.execute(select(Source.id).where(Source.tenant_id == ctx.tenant_id, Source.key == key))
+             ).scalar_one_or_none()
+    if found is None:
+        raise HTTPException(status_code=422, detail=f"Unknown source '{key}'. Register it with POST /v1/sources.")
+    return found
+
+
 def _to_html(body: DocumentIn) -> str:
     if body.content_format == "html":
         return body.content
@@ -41,13 +52,16 @@ def _to_html(body: DocumentIn) -> str:
 
 @router.post("/documents", status_code=201, dependencies=[_ingest_limit])
 async def put_document(body: DocumentIn, background: BackgroundTasks, ctx: Context = Depends(context("ingest"))):
-    """Create or revise a document from JSON content."""
+    """Create or revise a document from JSON content, optionally attributed to a registered source."""
     raw = body.content.encode("utf-8")
+    registry_id = await _registry_id(ctx, body.source)
     result = await ingest_document(
         db=ctx.db, tenant_id=ctx.tenant_id, source_type="api", external_id=body.external_id, title=body.title,
         html_content=_to_html(body), raw_bytes=raw, url=body.url, category_path=None,
         acl_groups=body.acl_groups, fingerprint=compute_fingerprint(raw), metadata=body.metadata,
         raw_filename=f"content.{ {'html': 'html', 'markdown': 'md', 'text': 'txt'}[body.content_format] }",
+        registry_source_id=registry_id, effective_from=body.effective_from, effective_to=body.effective_to,
+        supersedes=body.supersedes,
     )
     return _after_publish(result, background, ctx)
 
@@ -61,6 +75,8 @@ async def upload_document(
     title: Optional[str] = Form(default=None, max_length=500),
     acl_groups: Optional[str] = Form(default=None, description="Comma-separated groups. Empty = whole tenant."),
     url: Optional[str] = Form(default=None, max_length=2048),
+    source: Optional[str] = Form(default=None, max_length=64, description="Key of a registered source."),
+    supersedes: Optional[str] = Form(default=None, description="Comma-separated external_ids this file replaces."),
     ctx: Context = Depends(context("ingest")),
 ):
     data = await file.read(settings.MAX_UPLOAD_BYTES + 1)
@@ -84,7 +100,9 @@ async def upload_document(
         title=title or parsed.title or filename, html_content=parsed.html, raw_bytes=data, url=url,
         category_path=None, acl_groups=groups, fingerprint=compute_fingerprint(data),
         metadata={"format": parsed.format, "filename": filename, "page_count": parsed.page_count},
-        raw_filename=filename,
+        raw_filename=filename, registry_source_id=await _registry_id(ctx, source),
+        supersedes=[x.strip() for x in (supersedes or "").split(",") if x.strip()],
+        provenance={"content_type": file.content_type, "transforms": [f"parse-{parsed.format}"]},
     )
     return _after_publish(result, background, ctx)
 
@@ -96,6 +114,10 @@ def _source_dict(s: DocumentSource, chunk_count: int = None, revision_number: in
         "fingerprint": s.content_fingerprint, "metadata": s.metadata_ or {},
         "last_ingested_at": s.last_ingested_at.isoformat() if s.last_ingested_at else None,
         "chunk_count": chunk_count, "current_revision": revision_number,
+        "effective_from": s.effective_from.isoformat() if s.effective_from else None,
+        "effective_to": s.effective_to.isoformat() if s.effective_to else None,
+        "supersedes": list(s.supersedes or []),
+        "registry_source_id": str(s.registry_source_id) if s.registry_source_id else None,
     }
 
 

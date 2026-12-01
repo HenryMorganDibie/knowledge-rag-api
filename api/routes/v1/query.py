@@ -4,6 +4,8 @@ from fastapi import APIRouter, Depends
 
 from api.routes.v1.schemas import AskRequest, RetrieveRequest
 from core.auth import Context, context
+from core.config import settings
+from provenance.web import refresh_due
 from core.security import rate_limit
 from orchestrator.answer_engine import answer
 from receipts.service import issue_receipt
@@ -16,7 +18,8 @@ _query_limit = Depends(rate_limit("query", "RATE_LIMIT_QUERY_PER_MINUTE"))
 async def run_retrieve(body: RetrieveRequest, ctx: Context) -> dict:
     groups = ctx.principal.resolve_groups(body.acl_groups)
     result = await retrieve(db=ctx.db, query=body.query, acl_groups=groups, top_k=body.top_k,
-                            diagnostics=body.diagnostics, tenant_id=ctx.tenant_id)
+                            diagnostics=body.diagnostics, tenant_id=ctx.tenant_id,
+                            source_keys=getattr(body, "sources", None), as_of=getattr(body, "as_of", None))
     if body.diagnostics:
         result["diagnostics"]["acl_groups_applied"] = groups
     return result
@@ -25,8 +28,15 @@ async def run_retrieve(body: RetrieveRequest, ctx: Context) -> dict:
 async def run_ask(body: AskRequest, ctx: Context) -> dict:
     """Answer, verify and issue a signed receipt (abstentions get receipts too)."""
     groups = ctx.principal.resolve_groups(body.acl_groups)
+    sources = getattr(body, "sources", None)
+    live = []
+    if getattr(body, "refresh_live", True):
+        live = await refresh_due(ctx.db, ctx.tenant_id, sources, budget_seconds=settings.LIVE_REFRESH_BUDGET_SECONDS)
     result = await answer(ctx.db, body.query, acl_groups=groups, top_k=body.top_k, tenant_id=ctx.tenant_id,
-                          verification_mode=getattr(body, "verification", None))
+                          verification_mode=getattr(body, "verification", None), source_keys=sources,
+                          as_of=getattr(body, "as_of", None), reconcile_mode=getattr(body, "reconcile", "auto"))
+    if live:
+        result["live_refresh"] = live
     result["receipt"] = await issue_receipt(ctx.db, ctx.principal, body.query, result, groups)
     result.pop("context", None)
     return result

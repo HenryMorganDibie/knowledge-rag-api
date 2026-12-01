@@ -18,6 +18,8 @@ from core.config import settings
 from core.errors import UpstreamUnavailable
 from core.logger import get_logger
 from orchestrator import extractive
+from provenance.records import matched_fields
+from provenance.reconcile import reconcile, superseding_documents
 from providers.llm import get_llm
 from retrieval.hybrid_retriever import retrieve
 from verification.verifier import verify
@@ -67,9 +69,21 @@ def cited_indices(answer_text: str, n_chunks: int) -> List[int]:
     return seen
 
 
-def citation_block(index: int, chunk: dict) -> dict:
+def claims_by_citation(answer_text: str) -> dict:
+    """Map each citation index to the answer claims that cite it."""
+    from verification.verifier import split_claims
+    out: dict = {}
+    for claim in split_claims(answer_text):
+        for i in claim.citations:
+            out.setdefault(i, []).append(claim.text)
+    return out
+
+
+def citation_block(index: int, chunk: dict, claims: Optional[List[str]] = None) -> dict:
     content = chunk["content"]
-    return {
+    source = chunk.get("source") or {}
+    record = source.get("record") or None
+    block = {
         "index": index,
         "chunk_id": chunk["chunk_id"],
         "source_id": chunk.get("source_id"),
@@ -83,7 +97,16 @@ def citation_block(index: int, chunk: dict) -> dict:
         "revision_number": chunk.get("revision_number"),
         "content_hash": chunk.get("content_hash"),
         "excerpt": content[:240] + "..." if len(content) > 240 else content,
+        "locator": chunk.get("locator"),
+        "source": {k: v for k, v in source.items() if k != "record"},
     }
+    if record:
+        fields = record.get("fields") or {}
+        names = matched_fields(fields, claims or [])
+        block["record"] = {"record_id": record.get("record_id"), "matched_fields": names,
+                           "values": {n: fields[n] for n in names}}
+        block["locator"] = {**(chunk.get("locator") or {}), "fields": names}
+    return block
 
 
 async def generate(query: str, chunks: List[dict]) -> tuple[str, str, bool]:
@@ -105,9 +128,10 @@ async def generate(query: str, chunks: List[dict]) -> tuple[str, str, bool]:
     return raw.strip(), f"{llm.name}:{llm.model}", True
 
 
-def _abstained(model, chunks, verification: dict) -> dict:
+def _abstained(model, chunks, verification: dict, reconciliation: Optional[dict] = None) -> dict:
     return {"answer": ABSTAIN_MESSAGE, "abstained": True, "citations": [], "chunks_used": len(chunks),
-            "model": model, "verification": verification, "context": chunks}
+            "model": model, "verification": verification, "context": chunks,
+            "reconciliation": reconciliation or {"mode": "off", "conflicts": [], "excluded": [], "unresolved": 0}}
 
 
 def _empty_verification(mode: Optional[str], reason: str) -> dict:
@@ -123,32 +147,50 @@ async def answer(
     *,
     tenant_id: uuid.UUID,
     verification_mode: Optional[str] = None,
+    source_keys: Optional[List[str]] = None,
+    as_of=None,
+    reconcile_mode: str = "auto",
 ) -> dict:
-    """Retrieve, answer, verify and structure citations for one tenant."""
+    """Retrieve, reconcile, answer, verify and structure citations for one tenant."""
+    from core.models import utcnow
     top_k = top_k or settings.RETRIEVAL_FINAL_TOP_K
+    as_of = as_of or utcnow()
     retrieval_result = await retrieve(db=db, query=query, acl_groups=acl_groups, top_k=top_k,
-                                      diagnostics=False, tenant_id=tenant_id)
-    chunks = retrieval_result["chunks"]
+                                      diagnostics=False, tenant_id=tenant_id, source_keys=source_keys, as_of=as_of)
+    retrieved = retrieval_result["chunks"]
+    if not retrieved:
+        return _abstained(None, retrieved, _empty_verification(verification_mode, "no passages retrieved"))
+
+    superseded = {}
+    if reconcile_mode != "off":
+        superseded = await superseding_documents(db, tenant_id, [c.get("external_id") for c in retrieved
+                                                                 if c.get("external_id")], as_of)
+    chunks, reconciliation = reconcile(retrieved, reconcile_mode, superseded)
     if not chunks:
-        return _abstained(None, chunks, _empty_verification(verification_mode, "no passages retrieved"))
+        return _abstained(None, retrieved, _empty_verification(verification_mode, "all passages set aside by "
+                                                                                   "reconciliation"), reconciliation)
 
     answer_text, model, generative = await generate(query, chunks)
     if not answer_text:
-        return _abstained(model, chunks, _empty_verification(verification_mode, "model reported insufficient evidence"))
+        return _abstained(model, chunks, _empty_verification(verification_mode, "model reported insufficient evidence"),
+                          reconciliation)
 
     checked = await verify(answer_text, chunks, mode=verification_mode, generative=generative)
     verification = checked.summary()
     if checked.status == "abstained":
-        return _abstained(model, chunks, verification)
+        return _abstained(model, chunks, verification, reconciliation)
 
     final = checked.answer
     indices = cited_indices(final, len(chunks))
+    claims = claims_by_citation(final)
     return {
         "answer": final,
         "abstained": False,
-        "citations": [citation_block(i, chunks[i - 1]) for i in indices],
+        "citations": [citation_block(i, chunks[i - 1], claims.get(i)) for i in indices],
         "chunks_used": len(chunks),
         "model": model,
         "verification": verification,
+        "reconciliation": reconciliation,
+        "as_of": as_of.replace(microsecond=0).isoformat() + "Z",
         "context": chunks,
     }

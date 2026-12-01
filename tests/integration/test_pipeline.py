@@ -71,6 +71,8 @@ async def test_ingest_unchanged_document_skips(mock_db, sample_html):
     existing_source = MagicMock()
     existing_source.content_fingerprint = "same-fingerprint"
     existing_source.id = uuid.uuid4()
+    existing_source.effective_from = existing_source.effective_to = None
+    existing_source.supersedes = []
 
     mock_db.execute = AsyncMock(
         return_value=MagicMock(scalar_one_or_none=MagicMock(return_value=existing_source))

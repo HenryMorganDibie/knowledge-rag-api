@@ -16,7 +16,7 @@ from api.middleware import HardeningMiddleware
 from api.routes import retrieval, orchestrator, feedback, debug, ingest, health, demo, mcp
 from api.routes.v1 import admin as v1_admin, documents as v1_documents, keys as v1_keys, query as v1_query
 from api.routes.v1 import drift as v1_drift, receipts as v1_receipts, webhooks as v1_webhooks
-from api.routes.v1 import connectors as v1_connectors, paid as v1_paid
+from api.routes.v1 import connectors as v1_connectors, paid as v1_paid, sources as v1_sources
 import drift.service  # noqa: F401  (registers the drift publish hook)
 from core.config import settings
 from core.database import database_configured, init_db
@@ -119,6 +119,7 @@ app.include_router(v1_query.router, prefix="/v1", tags=["Answers"])
 app.include_router(v1_receipts.public_router, prefix="/v1", tags=["Receipts"])
 app.include_router(v1_receipts.router, prefix="/v1", tags=["Receipts"])
 app.include_router(v1_documents.router, prefix="/v1", tags=["Documents"])
+app.include_router(v1_sources.router, prefix="/v1", tags=["Sources and provenance"])
 app.include_router(v1_drift.router, prefix="/v1", tags=["Drift and analysis"])
 app.include_router(v1_webhooks.router, prefix="/v1", tags=["Webhooks"])
 app.include_router(v1_connectors.router, prefix="/v1", tags=["Connectors"])

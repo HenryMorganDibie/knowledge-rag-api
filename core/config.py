@@ -148,6 +148,7 @@ class Settings(BaseSettings):
     MAX_UPLOAD_BYTES: int = 25 * 1024 * 1024
     UPLOAD_TIMEOUT_SECONDS: float = 120.0
     MAX_DOCUMENT_CHARS: int = 2_000_000
+    LIVE_REFRESH_BUDGET_SECONDS: float = 8.0   # time a question may spend refreshing live web sources
 
     # Presigned URL TTL (seconds)
     PRESIGNED_URL_TTL: int = 3600

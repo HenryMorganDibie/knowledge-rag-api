@@ -41,28 +41,67 @@ class Probative:
 
     # ------------------------------------------------------------------ answers
     def ask(self, query: str, top_k: int = 5, acl_groups: Optional[List[str]] = None,
-            verification: Optional[str] = None) -> Dict:
-        body = {"query": query, "top_k": top_k}
+            verification: Optional[str] = None, sources: Optional[List[str]] = None, as_of: Optional[str] = None,
+            reconcile: str = "auto", refresh_live: bool = True) -> Dict:
+        body = {"query": query, "top_k": top_k, "reconcile": reconcile, "refresh_live": refresh_live}
         if acl_groups is not None:
             body["acl_groups"] = acl_groups
         if verification:
             body["verification"] = verification
+        if sources:
+            body["sources"] = sources
+        if as_of:
+            body["as_of"] = as_of
         return self._request("POST", "/v1/ask", json=body)
 
     def retrieve(self, query: str, top_k: int = 5, acl_groups: Optional[List[str]] = None,
-                 diagnostics: bool = False) -> Dict:
+                 diagnostics: bool = False, sources: Optional[List[str]] = None, as_of: Optional[str] = None) -> Dict:
         body = {"query": query, "top_k": top_k, "diagnostics": diagnostics}
         if acl_groups is not None:
             body["acl_groups"] = acl_groups
+        if sources:
+            body["sources"] = sources
+        if as_of:
+            body["as_of"] = as_of
         return self._request("POST", "/v1/retrieve", json=body)
+
+    # ------------------------------------------------------------------ sources and provenance
+    def create_source(self, key: str, name: str, kind: str = "documents", authority: int = 50, **fields) -> Dict:
+        """Register a source. kind: documents | records | web | connector. Higher authority wins conflicts."""
+        return self._request("POST", "/v1/sources", json={"key": key, "name": name, "kind": kind,
+                                                          "authority": authority, **fields})
+
+    def list_sources(self) -> Dict:
+        return self._request("GET", "/v1/sources")
+
+    def update_source(self, key: str, **fields) -> Dict:
+        return self._request("PATCH", f"/v1/sources/{key}", json=fields)
+
+    def push_records(self, source_key: str, records: List[Dict], mode: str = "upsert",
+                     upstream_version: Optional[str] = None) -> Dict:
+        """records: [{"id": ..., "title": ..., "fields": {...}}]. mode 'replace' withdraws missing records."""
+        return self._request("POST", f"/v1/sources/{source_key}/records",
+                             json={"records": records, "mode": mode, "upstream_version": upstream_version})
+
+    def refresh_source(self, source_key: str) -> Dict:
+        return self._request("POST", f"/v1/sources/{source_key}/refresh")
+
+    def receipt_lineage(self, receipt_id: str) -> Dict:
+        return self._request("GET", f"/v1/receipts/{receipt_id}/lineage")
+
+    def evidence(self, chunk_id: str) -> Dict:
+        return self._request("GET", f"/v1/evidence/{chunk_id}")
 
     # ------------------------------------------------------------------ documents
     def put_document(self, external_id: str, title: str, content: str, content_format: str = "markdown",
                      acl_groups: Optional[List[str]] = None, url: Optional[str] = None,
-                     metadata: Optional[dict] = None) -> Dict:
+                     metadata: Optional[dict] = None, source: Optional[str] = None,
+                     effective_from: Optional[str] = None, effective_to: Optional[str] = None,
+                     supersedes: Optional[List[str]] = None) -> Dict:
         return self._request("POST", "/v1/documents", json={
             "external_id": external_id, "title": title, "content": content, "content_format": content_format,
-            "acl_groups": acl_groups or [], "url": url, "metadata": metadata or {}})
+            "acl_groups": acl_groups or [], "url": url, "metadata": metadata or {}, "source": source,
+            "effective_from": effective_from, "effective_to": effective_to, "supersedes": supersedes or []})
 
     def upload_document(self, file: Union[str, Path, BinaryIO], filename: Optional[str] = None,
                         external_id: Optional[str] = None, title: Optional[str] = None,

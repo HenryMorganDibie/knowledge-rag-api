@@ -118,7 +118,7 @@ def test_anonymous_acl_groups_are_ignored(client, monkeypatch, fake_tenant_db):
     """Client-supplied acl_groups must not widen access for anonymous callers."""
     captured = {}
 
-    async def fake_retrieve(db, query, acl_groups, top_k, diagnostics, tenant_id):
+    async def fake_retrieve(db, query, acl_groups, top_k, diagnostics, tenant_id, **_):
         captured["acl_groups"] = acl_groups
         captured["tenant_id"] = tenant_id
         return {"query": query, "chunks": [], "total_retrieved": 0}

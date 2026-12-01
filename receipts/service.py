@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.auth import Principal
 from core.models import AnswerReceipt, DocumentChunk, DocumentSource, ReceiptCitation, Tenant, utcnow
 from core.text import normalise, sha256_hex
+from provenance.reconcile import receipt_digest
 from receipts.signing import PAYLOAD_VERSION, leaf_hash, sign
 
 
@@ -34,7 +35,8 @@ def _iso(dt) -> str:
 
 def build_payload(*, receipt_id: str, tenant_id: uuid.UUID, issued_at, query: str, answer_text: str,
                   verification: dict, model: Optional[str], principal: Principal, groups: List[str],
-                  citations: List[dict]) -> dict:
+                  citations: List[dict], reconciliation: Optional[dict] = None,
+                  as_of: Optional[str] = None) -> dict:
     return {
         "v": PAYLOAD_VERSION,
         "receipt_id": receipt_id,
@@ -52,8 +54,22 @@ def build_payload(*, receipt_id: str, tenant_id: uuid.UUID, issued_at, query: st
             "index": c["index"], "source_id": c["source_id"], "external_id": c.get("external_id"),
             "revision_id": c["revision_id"], "revision_number": c.get("revision_number"),
             "chunk_id": c["chunk_id"], "content_hash": c["content_hash"],
+            **_citation_provenance(c),
         } for c in citations],
+        "as_of": as_of,
+        "reconciliation": receipt_digest(reconciliation) if reconciliation else None,
     }
+
+
+def _citation_provenance(c: dict) -> dict:
+    src = c.get("source") or {}
+    loc = {k: v for k, v in (c.get("locator") or {}).items() if k in ("type", "page", "section", "url", "record_id",
+                                                                       "fields", "source", "chunk_index")}
+    return {"source": {"key": src.get("key"), "kind": src.get("kind"), "authority": src.get("authority"),
+                       "method": src.get("method"), "retrieved_at": src.get("retrieved_at"),
+                       "upstream_version": src.get("upstream_version"),
+                       "effective_from": src.get("effective_from"), "effective_to": src.get("effective_to")},
+            "locator": loc or None}
 
 
 async def issue_receipt(db: AsyncSession, principal: Principal, query: str, result: dict, groups: List[str]) -> dict:
@@ -68,6 +84,7 @@ async def issue_receipt(db: AsyncSession, principal: Principal, query: str, resu
         receipt_id=receipt_id, tenant_id=principal.tenant_id, issued_at=issued_at, query=query,
         answer_text=result["answer"] if not result["abstained"] else "", verification=verification,
         model=result.get("model"), principal=principal, groups=groups, citations=citations,
+        reconciliation=result.get("reconciliation"), as_of=result.get("as_of"),
     )
     signature, key_id = sign(payload)
     claims = [{k: v for k, v in c.items() if retain or k not in ("text", "raw")} for c in verification["claims"]]
@@ -90,6 +107,8 @@ async def issue_receipt(db: AsyncSession, principal: Principal, query: str, resu
             chunk_id=c["chunk_id"], content_hash=c["content_hash"], document_title=c.get("document_title"),
             section_path=c.get("section_path"), page=c.get("page"),
             content=context.get(c["chunk_id"], {}).get("content") or c.get("excerpt") or "",
+            source_key=(c.get("source") or {}).get("key"), locator=c.get("locator"),
+            provenance={"source": c.get("source"), "record": c.get("record")},
         ))
     await db.commit()
     return {"id": receipt_id, "issued_at": payload["issued_at"], "key_id": key_id, "signature": signature,
@@ -133,6 +152,7 @@ def receipt_view(r: AnswerReceipt, citations: List[ReceiptCitation], *, include_
             "index": c.citation_index, "document_title": c.document_title, "external_id": c.external_id,
             "source_id": str(c.source_id), "revision_number": c.revision_number, "section_path": c.section_path,
             "page": c.page, "content_hash": c.content_hash, "stale": c.stale_at is not None,
+            "source_key": c.source_key, "locator": c.locator,
             **({"content_at_answer_time": c.content} if include_snapshots else {}),
         } for c in sorted(citations, key=lambda x: x.citation_index)],
     }

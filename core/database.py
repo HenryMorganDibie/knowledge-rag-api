@@ -171,6 +171,15 @@ async def _upgrade_schema(conn) -> None:
         "ALTER TABLE document_sources DROP CONSTRAINT IF EXISTS document_sources_external_id_key",
         "CREATE UNIQUE INDEX IF NOT EXISTS uq_sources_tenant_external ON document_sources (tenant_id, external_id)",
         "CREATE INDEX IF NOT EXISTS ix_document_chunks_content_hash ON document_chunks (content_hash)",
+        "ALTER TABLE document_sources ADD COLUMN IF NOT EXISTS registry_source_id uuid",
+        "ALTER TABLE document_sources ADD COLUMN IF NOT EXISTS effective_from timestamp",
+        "ALTER TABLE document_sources ADD COLUMN IF NOT EXISTS effective_to timestamp",
+        "ALTER TABLE document_sources ADD COLUMN IF NOT EXISTS supersedes json",
+        "CREATE INDEX IF NOT EXISTS ix_document_sources_registry_source_id ON document_sources (registry_source_id)",
+        "ALTER TABLE document_revisions ADD COLUMN IF NOT EXISTS provenance json",
+        "ALTER TABLE receipt_citations ADD COLUMN IF NOT EXISTS source_key varchar(64)",
+        "ALTER TABLE receipt_citations ADD COLUMN IF NOT EXISTS locator json",
+        "ALTER TABLE receipt_citations ADD COLUMN IF NOT EXISTS provenance json",
         "UPDATE document_chunks SET content_hash = encode(sha256(convert_to(regexp_replace(btrim(content), '\\s+', ' ', 'g'), 'UTF8')), 'hex') "
         "WHERE content_hash IS NULL",
     ):

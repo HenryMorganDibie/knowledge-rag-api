@@ -76,6 +76,36 @@ class ApiKey(Base):
 
 # --------------------------------------------------------------------------- knowledge
 
+class Source(Base):
+    """
+    A registered origin of knowledge: an upload library, a structured record
+    system, a web page or feed fetched live, or a connector. Every document can
+    be attributed to one, and the source's authority, jurisdiction and licence
+    travel with each citation onto the receipt. Authority (0 to 100) decides
+    which source wins when two sources disagree.
+    """
+    __tablename__ = "sources"
+    __table_args__ = (UniqueConstraint("tenant_id", "key", name="uq_registry_sources_tenant_key"),)
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    tenant_id = _tenant_fk()
+    key = Column(String(64), nullable=False)              # stable slug used in the API, e.g. "fca-handbook"
+    name = Column(String(200), nullable=False)
+    kind = Column(String(16), nullable=False)             # documents | records | web | feed | connector
+    authority = Column(Integer, nullable=False, default=50)
+    authority_label = Column(String(64))                  # regulator | statute | internal-policy | vendor | ...
+    publisher = Column(String(200))
+    jurisdiction = Column(String(64))
+    licence = Column(String(200))
+    url = Column(Text)
+    config = Column(JSON, nullable=False, default=dict)   # web: urls, ttl_seconds, live; records: field roles
+    acl_groups = Column(JSON, nullable=False, default=list)
+    is_active = Column(Boolean, nullable=False, default=True)
+    created_at = Column(DateTime, default=utcnow)
+    last_refreshed_at = Column(DateTime)
+    last_refresh_error = Column(Text)
+
+
 class DocumentSource(Base):
     """Canonical document registry: one row per unique source document per tenant."""
     __tablename__ = "document_sources"
@@ -93,6 +123,10 @@ class DocumentSource(Base):
     is_active = Column(Boolean, default=True)
     connector_id = Column(UUID(as_uuid=True), nullable=True)
     metadata_ = Column("metadata", JSON, default=dict)
+    registry_source_id = Column(UUID(as_uuid=True), nullable=True, index=True)   # -> sources.id
+    effective_from = Column(DateTime)       # when the content takes effect (None = always)
+    effective_to = Column(DateTime)         # when it lapses (None = open-ended)
+    supersedes = Column(JSON, default=list)  # external_ids this document replaces
 
     revisions = relationship("DocumentRevision", back_populates="source", cascade="all, delete-orphan")
     chunks = relationship("DocumentChunk", back_populates="source", cascade="all, delete-orphan")
@@ -111,6 +145,8 @@ class DocumentRevision(Base):
     change_summary = Column(Text)
     s3_raw_key = Column(Text)       # S3 key for raw source file snapshot
     chunk_count = Column(Integer, default=0)
+    # How this content reached Probative: method, retrieved_at, upstream URL and version, transforms applied.
+    provenance = Column(JSON, default=dict)
 
     source = relationship("DocumentSource", back_populates="revisions")
 
@@ -249,6 +285,9 @@ class ReceiptCitation(Base):
     section_path = Column(Text)
     page = Column(Integer)
     content = Column(Text, nullable=False)       # snapshot: what the passage said when cited
+    source_key = Column(String(64))
+    locator = Column(JSON)                       # page, record field, URL anchor
+    provenance = Column(JSON)                    # registry source and revision provenance at answer time
     stale_at = Column(DateTime)
     drift_event_id = Column(UUID(as_uuid=True), nullable=True)
 
@@ -394,5 +433,5 @@ class PaymentRecord(Base):
 TENANT_TABLES = [
     "document_sources", "document_revisions", "document_chunks", "feedback_logs", "ingestion_jobs",
     "answer_receipts", "receipt_citations", "drift_events", "webhook_endpoints", "webhook_deliveries",
-    "connector_configs", "payment_records",
+    "connector_configs", "payment_records", "sources",
 ]

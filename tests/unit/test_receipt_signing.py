@@ -44,7 +44,7 @@ def test_rotation_keeps_old_receipts_verifiable(monkeypatch):
 
 def test_public_key_endpoint_is_unauthenticated(client):
     body = client.get("/v1/receipts/public-keys").json()
-    assert body["keys"][0]["crv"] == "Ed25519" and body["payload_version"] == "probative.receipt.v1"
+    assert body["keys"][0]["crv"] == "Ed25519" and body["payload_version"] == "probative.receipt.v2"
 
 
 def test_production_never_signs_with_a_key_derived_from_the_default_secret(monkeypatch):

@@ -78,6 +78,49 @@ async def _current_passages(db: AsyncSession, source_id: uuid.UUID) -> Dict[str,
     }
 
 
+_DEFAULT_METHODS = {"upload": "upload", "api": "api_push", "records": "structured_records", "web": "web_fetch",
+                    "feed": "feed_fetch"}
+
+
+def build_provenance(given: Optional[dict], *, source_type: str, url: Optional[str], fingerprint: str,
+                     retrieved_at, raw_filename: Optional[str], connector_id: Optional[uuid.UUID]) -> dict:
+    """
+    The provenance envelope recorded on every revision: how the content
+    arrived, from where, which upstream version, and what was done to it.
+    Callers add what only they know (an ETag, a record system's version).
+    """
+    env = {
+        "method": _DEFAULT_METHODS.get(source_type, "connector"),
+        "source_type": source_type,
+        "retrieved_at": retrieved_at.replace(microsecond=0).isoformat() + "Z",
+        "upstream_url": url,
+        "upstream_version": None,
+        "raw_sha256": fingerprint,
+        "raw_filename": raw_filename,
+        "connector_id": str(connector_id) if connector_id else None,
+        "transforms": [],
+    }
+    env.update({k: v for k, v in (given or {}).items() if v is not None})
+    env["transforms"] = list(env.get("transforms") or []) + ["html-normalise", "structure-aware-chunking"]
+    return env
+
+
+def locate(chunk: Chunk, base: Optional[dict], url: Optional[str]) -> dict:
+    """Where inside the source this passage sits: a page, a record's fields, or a section of a URL."""
+    meta = chunk.metadata or {}
+    loc = dict(base or {})
+    if meta.get("page") is not None:
+        loc.setdefault("type", "page")
+        loc["page"] = meta["page"]
+    if chunk.section_path:
+        loc["section"] = chunk.section_path
+    if url and "url" not in loc:
+        loc["url"] = url
+    loc.setdefault("type", "section")
+    loc["chunk_index"] = chunk.chunk_index
+    return loc
+
+
 async def ingest_document(
     db: AsyncSession,
     source_type: str,
@@ -94,6 +137,12 @@ async def ingest_document(
     metadata: Optional[dict] = None,
     connector_id: Optional[uuid.UUID] = None,
     raw_filename: Optional[str] = None,
+    registry_source_id: Optional[uuid.UUID] = None,
+    provenance: Optional[dict] = None,
+    effective_from=None,
+    effective_to=None,
+    supersedes: Optional[List[str]] = None,
+    locator_base: Optional[dict] = None,
 ) -> dict:
     """
     Ingest (or skip) one document for one tenant and publish it atomically.
@@ -110,9 +159,19 @@ async def ingest_document(
                                      DocumentSource.external_id == external_id)
     )).scalar_one_or_none()
 
-    # 2. Fingerprint check: skip if unchanged
+    temporal = {"effective_from": effective_from, "effective_to": effective_to,
+                "supersedes": sorted(set(supersedes or []))}
+
+    # 2. Fingerprint check: skip if unchanged (validity metadata can still change without a new revision)
     if source and source.is_active and source.content_fingerprint == fingerprint:
         logger.info(f"Skipping unchanged document: {external_id}")
+        updates = {k: v for k, v in temporal.items() if (getattr(source, k) or None) != (v or None)}
+        if registry_source_id and source.registry_source_id != registry_source_id:
+            updates["registry_source_id"] = registry_source_id
+        if updates:
+            for k, v in updates.items():
+                setattr(source, k, v)
+            await db.commit()
         return {"action": "skipped", "external_id": external_id, "source_id": str(source.id), "chunks": 0}
 
     now = utcnow()
@@ -125,7 +184,7 @@ async def ingest_document(
         source = DocumentSource(
             tenant_id=tenant_id, external_id=external_id, source_type=source_type, title=title, url=url,
             acl_groups=acl_groups, content_fingerprint=fingerprint, last_ingested_at=now, is_active=True,
-            connector_id=connector_id, metadata_=meta,
+            connector_id=connector_id, metadata_=meta, registry_source_id=registry_source_id, **temporal,
         )
         db.add(source)
         await db.flush()
@@ -141,6 +200,10 @@ async def ingest_document(
         source.metadata_ = {**(source.metadata_ or {}), **meta}
         if connector_id:
             source.connector_id = connector_id
+        if registry_source_id:
+            source.registry_source_id = registry_source_id
+        for k, v in temporal.items():
+            setattr(source, k, v)
         last_rev = (await db.execute(
             select(DocumentRevision).where(DocumentRevision.source_id == source.id)
             .order_by(DocumentRevision.revision_number.desc()).limit(1)
@@ -158,6 +221,8 @@ async def ingest_document(
     revision = DocumentRevision(
         tenant_id=tenant_id, source_id=source.id, revision_number=revision_number,
         content_fingerprint=fingerprint, s3_raw_key=s3_raw_key, ingested_at=now,
+        provenance=build_provenance(provenance, source_type=source_type, url=url, fingerprint=fingerprint,
+                                    retrieved_at=now, raw_filename=raw_filename, connector_id=connector_id),
     )
     db.add(revision)
     await db.flush()
@@ -184,6 +249,7 @@ async def ingest_document(
     incoming: Dict[str, dict] = {}
     for chunk, embedding in zip(chunks, embeddings):
         digest = content_hash(chunk.content)
+        chunk.metadata = {**(chunk.metadata or {}), "locator": locate(chunk, locator_base, url)}
         artifact_key = await asyncio.to_thread(upload_chunk_artifact, {
             "tenant_id": str(tenant_id), "source_id": str(source.id), "revision_id": str(revision.id),
             "chunk_index": chunk.chunk_index, "content": chunk.content, "content_hash": digest,

@@ -93,24 +93,51 @@ export class Probative {
     return data as T;
   }
 
-  ask(query: string, opts: { topK?: number; aclGroups?: string[]; verification?: "strict" | "annotate" } = {}) {
+  ask(query: string, opts: { topK?: number; aclGroups?: string[]; verification?: "strict" | "annotate";
+                             sources?: string[]; asOf?: string; reconcile?: "auto" | "report" | "off";
+                             refreshLive?: boolean } = {}) {
     return this.request<Answer>("POST", "/v1/ask", {
       query, top_k: opts.topK ?? 5, acl_groups: opts.aclGroups, verification: opts.verification,
+      sources: opts.sources, as_of: opts.asOf, reconcile: opts.reconcile ?? "auto", refresh_live: opts.refreshLive ?? true,
     });
   }
 
-  retrieve(query: string, opts: { topK?: number; aclGroups?: string[] } = {}) {
+  retrieve(query: string, opts: { topK?: number; aclGroups?: string[]; sources?: string[]; asOf?: string } = {}) {
     return this.request<{ chunks: Array<Record<string, unknown>> }>("POST", "/v1/retrieve", {
-      query, top_k: opts.topK ?? 5, acl_groups: opts.aclGroups,
+      query, top_k: opts.topK ?? 5, acl_groups: opts.aclGroups, sources: opts.sources, as_of: opts.asOf,
     });
   }
+
+  createSource(source: { key: string; name: string; kind?: "documents" | "records" | "web" | "connector";
+                         authority?: number; authorityLabel?: string; jurisdiction?: string; licence?: string;
+                         publisher?: string; url?: string; config?: Record<string, unknown> }) {
+    const { authorityLabel, ...rest } = source;
+    return this.request<Record<string, unknown>>("POST", "/v1/sources", { ...rest, authority_label: authorityLabel });
+  }
+  listSources() { return this.request<{ sources: Array<Record<string, unknown>> }>("GET", "/v1/sources"); }
+  pushRecords(sourceKey: string, records: Array<{ id: string; title?: string; fields: Record<string, unknown>;
+                                                  url?: string; version?: string }>,
+              opts: { mode?: "upsert" | "replace"; upstreamVersion?: string } = {}) {
+    return this.request<Record<string, unknown>>("POST", `/v1/sources/${encodeURIComponent(sourceKey)}/records`, {
+      records, mode: opts.mode ?? "upsert", upstream_version: opts.upstreamVersion,
+    });
+  }
+  refreshSource(sourceKey: string) {
+    return this.request<Record<string, unknown>>("POST", `/v1/sources/${encodeURIComponent(sourceKey)}/refresh`);
+  }
+  receiptLineage(id: string) {
+    return this.request<Record<string, unknown>>("GET", `/v1/receipts/${encodeURIComponent(id)}/lineage`);
+  }
+  evidence(chunkId: string) { return this.request<Record<string, unknown>>("GET", `/v1/evidence/${encodeURIComponent(chunkId)}`); }
 
   putDocument(doc: { externalId: string; title: string; content: string; contentFormat?: "markdown" | "html" | "text";
-                     aclGroups?: string[]; url?: string; metadata?: Record<string, unknown> }) {
+                     aclGroups?: string[]; url?: string; metadata?: Record<string, unknown>; source?: string;
+                     effectiveFrom?: string; effectiveTo?: string; supersedes?: string[] }) {
     return this.request<Record<string, unknown>>("POST", "/v1/documents", {
       external_id: doc.externalId, title: doc.title, content: doc.content,
       content_format: doc.contentFormat ?? "markdown", acl_groups: doc.aclGroups ?? [], url: doc.url,
-      metadata: doc.metadata ?? {},
+      metadata: doc.metadata ?? {}, source: doc.source, effective_from: doc.effectiveFrom,
+      effective_to: doc.effectiveTo, supersedes: doc.supersedes ?? [],
     });
   }
 
@@ -181,8 +208,8 @@ export async function verifyReceiptOffline(receipt: Receipt, keySet: PublicKeySe
   }
   for (const k of candidates) {
     const raw = b64ToBytes(k.public_key_base64 ?? k.x);
-    const key = await crypto.subtle.importKey("raw", raw, { name: "Ed25519" }, false, ["verify"]);
-    if (await crypto.subtle.verify({ name: "Ed25519" }, key, signature, message)) return true;
+    const key = await crypto.subtle.importKey("raw", raw as BufferSource, { name: "Ed25519" }, false, ["verify"]);
+    if (await crypto.subtle.verify({ name: "Ed25519" }, key, signature as BufferSource, message as BufferSource)) return true;
   }
   return false;
 }
