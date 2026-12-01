@@ -24,7 +24,7 @@ cron_router = APIRouter()
 class TenantCreate(BaseModel):
     slug: str = Field(pattern=r"^[a-z0-9][a-z0-9-]{1,62}$")
     name: str = Field(min_length=1, max_length=200)
-    plan: str = Field(default="developer", pattern="^(developer|team|business|enterprise)$")
+    plan: str = Field(default="developer", pattern="^(developer|starter|pro|enterprise)$")
     retain_content: bool = Field(default=False, description="Store query and answer text on receipts.")
 
 
@@ -73,7 +73,7 @@ async def create_tenant(body: TenantCreate, db=Depends(get_db)):
 
 
 class TenantPatch(BaseModel):
-    plan: Optional[str] = Field(default=None, pattern="^(developer|team|business|enterprise)$")
+    plan: Optional[str] = Field(default=None, pattern="^(developer|starter|pro|enterprise)$")
     name: Optional[str] = Field(default=None, min_length=1, max_length=200)
     is_active: Optional[bool] = None
     retain_content: Optional[bool] = None

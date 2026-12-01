@@ -292,7 +292,7 @@ See `.env.example`. The most important settings:
 | `X402_FACILITATOR_URL`, `X402_FEE_PAYER` | Paid knowledge endpoints |
 | `SECRETS_ENCRYPTION_KEY` | Fernet key for stored credentials (defaults to one derived from `SECRET_KEY`) |
 | `APP_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, `SIGNUP_ENABLED` | Self-serve sign-up and email sign-in links (without `RESEND_API_KEY`, sign-up returns 503 in production; in development the link is returned as `dev_link`) |
-| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_TEAM`, `STRIPE_PRICE_TEAM_OVERAGE`, `STRIPE_PRICE_BUSINESS`, `STRIPE_PRICE_BUSINESS_OVERAGE`, `STRIPE_METER_EVENT_NAME` | Plans and billing (see below) |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_STARTER`, `STRIPE_PRICE_STARTER_OVERAGE`, `STRIPE_PRICE_PRO`, `STRIPE_PRICE_PRO_OVERAGE`, `STRIPE_METER_EVENT_NAME` | Plans and billing (see below) |
 | `BILLING_ENFORCE_LIMITS` | Enforce plan allowances and limits (default on) |
 
 ## Plans and billing
@@ -300,9 +300,9 @@ See `.env.example`. The most important settings:
 | Plan | Price | Verified answers | Beyond the allowance | Limits |
 |---|---|---|---|---|
 | Developer | Free | 1,000 / month | paused (HTTP 402) | 1 connector, 3 members, no webhooks |
-| Team | $299 / month | 10,000 / month | $0.02 per answer | 5 connectors, 25 members |
-| Business | $1,500 / month | 100,000 / month | $0.01 per answer | unlimited connectors and members, anchoring |
-| Enterprise | from $40,000 / year | contract | contract | private deployment, set with `PATCH /v1/admin/tenants/{id}` |
+| Starter | $29 / month | 5,000 / month | $0.008 per answer | 3 connectors, 5 members, webhooks |
+| Pro | $99 / month | 25,000 / month | $0.005 per answer | 10 connectors, 20 members, anchoring |
+| Enterprise | custom | contract | contract | private deployment, set with `PATCH /v1/admin/tenants/{id}` |
 
 Only verified answers are billed; abstentions, retrieval, ingestion and receipt verification are free. Each verified
 answer writes a usage event keyed by its receipt ID, and paying workspaces report it to Stripe as a billing meter event
@@ -310,7 +310,7 @@ with that receipt ID as the idempotency `identifier` (inline after the answer, a
 
 Stripe setup, once: create a billing meter named `probative_verified_answers` (sum of `value`, customer mapped from
 `stripe_customer_id`); for each paid plan create a recurring flat price and a metered price on that meter with graduated
-tiers (Team: first 10,000 at $0, then $0.02; Business: first 100,000 at $0, then $0.01); add a webhook endpoint at
+tiers (Starter: first 5,000 at $0, then $0.008; Pro: first 25,000 at $0, then $0.005); add a webhook endpoint at
 `https://<api>/v1/billing/webhook` for `checkout.session.completed`, `customer.subscription.created`,
 `customer.subscription.updated`, `customer.subscription.deleted` and `invoice.payment_failed`; enable the customer
 portal. Then set the `STRIPE_*` variables.

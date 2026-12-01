@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from billing import stripe
-from billing.plans import plan_for, usage_period
+from billing.plans import LEGACY_PLANS, PAID_SELF_SERVE, plan_for, usage_period
 from core.config import settings
 from core.database import tenant_session
 from core.logger import get_logger
@@ -80,7 +80,7 @@ async def report_usage(tenant_id: uuid.UUID, limit: int = 500) -> dict:
     async with tenant_session(tenant_id) as db:
         tenant = await db.get(Tenant, tenant_id)
         if not (stripe.configured() and tenant and tenant.stripe_customer_id and
-                tenant.plan in ("team", "business")):
+                tenant.plan in PAID_SELF_SERVE):
             return {"sent": 0, "failed": 0}
         rows = (await db.execute(select(UsageEvent).where(
             UsageEvent.tenant_id == tenant_id, UsageEvent.reported_at.is_(None)).order_by(UsageEvent.created_at)
@@ -145,8 +145,8 @@ async def apply_subscription(db: AsyncSession, sub: dict, deleted: bool = False)
     if status in ("active", "trialing", "past_due"):
         plan = stripe.plan_for_prices([(i.get("price") or {}).get("id") for i in items]) or \
             (sub.get("metadata") or {}).get("plan")
-        if plan in ("team", "business"):
+        if plan in PAID_SELF_SERVE:
             tenant.plan = plan
-    elif status in ("canceled", "unpaid", "incomplete_expired") and tenant.plan in ("team", "business"):
+    elif status in ("canceled", "unpaid", "incomplete_expired") and tenant.plan in PAID_SELF_SERVE + tuple(LEGACY_PLANS):
         tenant.plan = "developer"
     return tenant

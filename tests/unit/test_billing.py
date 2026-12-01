@@ -35,10 +35,10 @@ def test_flatten_matches_stripe_encoding():
 
 def test_plan_for_prices(monkeypatch):
     from core.config import settings
-    monkeypatch.setattr(settings, "STRIPE_PRICE_TEAM", "price_t")
-    monkeypatch.setattr(settings, "STRIPE_PRICE_BUSINESS_OVERAGE", "price_bm")
-    assert stripe.plan_for_prices(["price_t"]) == "team"
-    assert stripe.plan_for_prices(["x", "price_bm"]) == "business"
+    monkeypatch.setattr(settings, "STRIPE_PRICE_STARTER", "price_t")
+    monkeypatch.setattr(settings, "STRIPE_PRICE_PRO_OVERAGE", "price_bm")
+    assert stripe.plan_for_prices(["price_t"]) == "starter"
+    assert stripe.plan_for_prices(["x", "price_bm"]) == "pro"
     assert stripe.plan_for_prices(["x"]) is None
 
 
@@ -50,6 +50,8 @@ def test_periods():
 
 
 def test_catalogue_prices():
-    assert (PLANS["team"].monthly_price_usd, PLANS["team"].included_answers, PLANS["team"].overage_usd) == (299, 10_000, 0.02)
-    assert (PLANS["business"].monthly_price_usd, PLANS["business"].overage_usd) == (1_500, 0.01)
+    assert (PLANS["starter"].monthly_price_usd, PLANS["starter"].included_answers, PLANS["starter"].overage_usd) == (29, 5_000, 0.008)
+    assert (PLANS["pro"].monthly_price_usd, PLANS["pro"].included_answers, PLANS["pro"].overage_usd) == (99, 25_000, 0.005)
+    from billing.plans import plan_for
+    assert plan_for("team").key == "starter" and plan_for("business").key == "pro" and plan_for(None).key == "developer"
     assert PLANS["developer"].overage_usd is None

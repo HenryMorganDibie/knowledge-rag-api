@@ -3,7 +3,9 @@ The plan catalogue and the limits it implies.
 
 Only verified answers are billed: abstentions, retrieval, ingestion and
 receipt verification are free. Developer is hard-capped (no card on file);
-Team and Business bill overage per verified answer through a Stripe meter.
+Starter and Pro bill overage per verified answer through a Stripe meter.
+A verified answer costs roughly $0.001 to $0.002 to serve (model plus
+embeddings), so the overage rates keep a healthy margin at low prices.
 """
 
 from dataclasses import asdict, dataclass, field
@@ -35,23 +37,26 @@ PLANS: Dict[str, Plan] = {
         "developer", "Developer", 0, 1_000, None, connectors=1, members=3,
         features={"webhooks": False, "live_web_sources": True, "anchoring": False},
         blurb="Build and evaluate. Every source type, signed receipts, drift alerts in the console."),
-    "team": Plan(
-        "team", "Team", 299, 10_000, 0.02, connectors=5, members=25,
+    "starter": Plan(
+        "starter", "Starter", 29, 5_000, 0.008, connectors=3, members=5,
         features={"webhooks": True, "live_web_sources": True, "anchoring": False},
-        blurb="One production use case: verified answers in your product or agent, drift webhooks."),
-    "business": Plan(
-        "business", "Business", 1_500, 100_000, 0.01, connectors=UNLIMITED, members=UNLIMITED,
+        blurb="Your first production use case: verified answers in your product or agent, drift webhooks."),
+    "pro": Plan(
+        "pro", "Pro", 99, 25_000, 0.005, connectors=10, members=20,
         features={"webhooks": True, "live_web_sources": True, "anchoring": True},
-        blurb="Several teams and agents on one provenance layer, on-chain receipt anchoring."),
+        blurb="Several products or agents on one provenance layer, on-chain receipt anchoring."),
     "enterprise": Plan(
         "enterprise", "Enterprise", None, UNLIMITED, None, connectors=UNLIMITED, members=UNLIMITED,
         features={"webhooks": True, "live_web_sources": True, "anchoring": True},
-        blurb="From $40,000 a year: private deployment, custom connectors, SLAs, security review.", self_serve=False),
+        blurb="Custom volume, private deployment, custom connectors, SLAs and security review.", self_serve=False),
 }
-PAID_SELF_SERVE = ("team", "business")
+PAID_SELF_SERVE = ("starter", "pro")
+# Plan keys used before the price change map onto their successors.
+LEGACY_PLANS = {"team": "starter", "business": "pro"}
 
 
 def plan_for(key: Optional[str]) -> Plan:
+    key = LEGACY_PLANS.get(key or "", key)
     return PLANS.get(key or "developer", PLANS["developer"])
 
 

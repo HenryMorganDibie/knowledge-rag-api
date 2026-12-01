@@ -75,14 +75,14 @@ async def request(method: str, path: str, data: Optional[Dict[str, Any]] = None,
 
 
 def price_ids(plan: str) -> Tuple[str, str]:
-    base = {"team": settings.STRIPE_PRICE_TEAM, "business": settings.STRIPE_PRICE_BUSINESS}.get(plan, "")
-    metered = {"team": settings.STRIPE_PRICE_TEAM_OVERAGE,
-               "business": settings.STRIPE_PRICE_BUSINESS_OVERAGE}.get(plan, "")
+    base = {"starter": settings.STRIPE_PRICE_STARTER, "pro": settings.STRIPE_PRICE_PRO}.get(plan, "")
+    metered = {"starter": settings.STRIPE_PRICE_STARTER_OVERAGE,
+               "pro": settings.STRIPE_PRICE_PRO_OVERAGE}.get(plan, "")
     return base, metered
 
 
 def plan_for_prices(prices: List[str]) -> Optional[str]:
-    for plan in ("business", "team"):
+    for plan in ("pro", "starter"):
         base, metered = price_ids(plan)
         if (base and base in prices) or (metered and metered in prices):
             return plan

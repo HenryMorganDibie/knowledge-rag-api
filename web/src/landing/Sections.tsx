@@ -438,9 +438,9 @@ export function Security() {
 export function Pricing({ onSignup }: { onSignup: () => void }) {
   const plans = [
     { name: "Developer", price: "Free", note: "no card required", cta: "Start free", features: ["1,000 verified answers / month", "Every source type, 1 connector", "Signed receipts and lineage", "API, SDKs and MCP"] },
-    { name: "Team", price: "$299", note: "per month", cta: "Start free, upgrade anytime", featured: true, features: ["10,000 verified answers included", "$0.02 per answer after that", "5 connectors, 25 members", "Drift webhooks"] },
-    { name: "Business", price: "$1,500", note: "per month", cta: "Start free, upgrade anytime", features: ["100,000 verified answers included", "$0.01 per answer after that", "Unlimited connectors and members", "On-chain receipt anchoring"] },
-    { name: "Enterprise", price: "From $40k", note: "per year", cta: "Start with a pilot", features: ["Private or VPC deployment", "Custom connectors and SLAs", "Data residency", "Security review support"] },
+    { name: "Starter", price: "$29", note: "per month", cta: "Start free, upgrade anytime", featured: true, features: ["5,000 verified answers included", "$0.008 per answer after that", "3 connectors, 5 members", "Drift webhooks"] },
+    { name: "Pro", price: "$99", note: "per month", cta: "Start free, upgrade anytime", features: ["25,000 verified answers included", "$0.005 per answer after that", "10 connectors, 20 members", "On-chain receipt anchoring"] },
+    { name: "Enterprise", price: "Custom", note: "volume pricing", cta: "Start with a pilot", features: ["Private or VPC deployment", "Custom connectors and SLAs", "Data residency", "Security review support"] },
   ];
   return (
     <section id="pricing" className="mx-auto max-w-6xl scroll-mt-24 px-6 py-28">

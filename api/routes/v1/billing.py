@@ -26,7 +26,7 @@ public_router = APIRouter()
 
 
 class CheckoutIn(BaseModel):
-    plan: Literal["team", "business"]
+    plan: Literal["starter", "pro"]
 
 
 def _iso(dt):
