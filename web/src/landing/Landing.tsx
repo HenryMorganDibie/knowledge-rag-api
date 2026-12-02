@@ -72,7 +72,7 @@ export function Landing({ go, theme, onToggleTheme }: { go: (p: string) => void;
       </main>
       <footer className="border-t border-zinc-500/15">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-6 text-xs text-zinc-500">
-          <div className="flex items-center gap-3"><Logo /><span>Evidence you can inspect. Answers you can defend.</span></div>
+          <div className="flex items-center gap-3"><Logo /><span>Verification infrastructure for AI-generated answers.</span></div>
           <div className="flex items-center gap-4"><button onClick={onTry} className="hover:text-zinc-900">Sandbox</button><a href="https://github.com/HenryMorganDibie/knowledge-rag-api" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 hover:text-zinc-900"><Github size={13} /> Source</a><span>© {new Date().getFullYear()} Probative</span></div>
         </div>
       </footer>
