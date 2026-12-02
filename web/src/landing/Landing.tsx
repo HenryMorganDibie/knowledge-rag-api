@@ -32,7 +32,8 @@ function Nav({ onTry, onConsole, onSignup, theme, onToggleTheme }: { onTry: () =
           ))}
         </nav>
         <div className="ml-auto hidden items-center gap-2 md:flex">
-          <button onClick={onTry} className="landing-nav-link rounded-full px-3.5 py-1.5 text-[13.5px]">Sandbox</button>\n          <button type="button" className="theme-toggle" onClick={onToggleTheme} aria-label={`Switch to ${theme === "light" ? "dark" : "light"} mode`} title={`Switch to ${theme === "light" ? "dark" : "light"} mode`}>{theme === "light" ? <Moon size={15} /> : <Sun size={15} />}<span>{theme === "light" ? "Dark" : "Light"}</span></button>
+          <button onClick={onTry} className="landing-nav-link rounded-full px-3.5 py-1.5 text-[13.5px]">Sandbox</button>
+          <button type="button" className="theme-toggle" onClick={onToggleTheme} aria-label={`Switch to ${theme === "light" ? "dark" : "light"} mode`} title={`Switch to ${theme === "light" ? "dark" : "light"} mode`}>{theme === "light" ? <Moon size={15} /> : <Sun size={15} />}<span>{theme === "light" ? "Dark" : "Light"}</span></button>
           <button onClick={onConsole} className="rounded-full px-3.5 py-1.5 text-[13.5px] text-zinc-300 hover:text-white">Sign in</button>
           <button onClick={onSignup} className="inline-flex items-center gap-1.5 rounded-full bg-zinc-50 px-4 py-1.5 text-[13.5px] font-medium text-zinc-950 hover:bg-white">
             Start free <ArrowRight className="h-3.5 w-3.5" />
@@ -99,8 +100,8 @@ export function Landing({ go, theme, onToggleTheme }: { go: (p: string) => void;
   const onConsole = () => go("ask");
   const onSignup = () => go("signup");
   return (
-    <div className="landing-page min-h-screen bg-ink-950 font-sans text-zinc-100">
-      <Nav onTry={onTry} onConsole={onConsole} onSignup={onSignup} />
+    <div className="landing-page min-h-screen font-sans" data-theme={theme}>
+      <Nav onTry={onTry} onConsole={onConsole} onSignup={onSignup} theme={theme} onToggleTheme={onToggleTheme} />
       <main>
         <Hero onTry={onTry} onSignup={onSignup} />
         <Integrations />
