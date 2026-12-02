@@ -143,23 +143,21 @@ export function Hero({ onTry, onSignup }: { onTry: () => void; onSignup: () => v
         <div>
           <motion.a href="#sources" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
             className="hero-kicker group inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] py-1 pl-1 pr-3 text-[12.5px] text-zinc-300 hover:border-white/20">
-            <span className="rounded-full bg-proof-400/15 px-2 py-0.5 font-medium text-proof-300">New</span>
-            Records and live web sources, reconciled by authority
+            <span className="rounded-full bg-proof-400/15 px-2 py-0.5 font-medium text-proof-300">01</span>
+            EVIDENCE INFRASTRUCTURE · SOURCE-TRACEABLE AI
             <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
           </motion.a>
 
           <motion.h1 initial={{ opacity: 0, y: 12, filter: "blur(6px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
             transition={{ duration: 0.6, delay: 0.05 }}
             className="mt-6 text-[44px] font-semibold leading-[1.04] tracking-[-0.035em] sm:text-[64px]">
-            <span className="text-gradient">The provenance layer</span>{" "}
-            <span className="text-proof-gradient">for AI answers.</span>
+            <span className="text-gradient">Answers should</span>{" "}
+            <span className="text-proof-gradient">show their work.</span>
           </motion.h1>
 
           <motion.p initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.15 }}
             className="mt-6 max-w-xl text-[17px] leading-relaxed text-zinc-400">
-            Probative ingests documents, structured records and live web sources, reconciles them when they disagree, and
-            returns answers in which every sentence is verified against its source and signed into a receipt. When a source
-            changes, you know exactly which answers it broke.
+            Probative checks AI-generated claims against the records and sources behind them. Every citation points to a specific passage and revision. Every verified answer carries a receipt. When evidence changes, you can trace what is affected.
           </motion.p>
 
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.25 }}
