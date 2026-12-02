@@ -98,7 +98,7 @@ export function Landing({ go }: { go: (p: string) => void }) {
   const onConsole = () => go("ask");
   const onSignup = () => go("signup");
   return (
-    <div className="min-h-screen bg-ink-950 font-sans text-zinc-100">
+    <div className="landing-page min-h-screen bg-ink-950 font-sans text-zinc-100">
       <Nav onTry={onTry} onConsole={onConsole} onSignup={onSignup} />
       <main>
         <Hero onTry={onTry} onSignup={onSignup} />
