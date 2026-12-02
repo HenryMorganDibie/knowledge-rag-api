@@ -20,23 +20,23 @@ export function ProofCard() {
   return (
     <div className="evidence-composition" aria-label="Illustration of a source-backed answer and its evidence trail">
       <div className="evidence-index">
-        <span>CASE FILE</span>
+        <span>VERIFICATION RUN</span>
         <span>PB / 0248 / 01</span>
       </div>
       <div className="evidence-sheet">
         <div className="evidence-sheet-head">
-          <div className="evidence-sheet-brand"><span className="evidence-mark">P.</span><span>PROBATIVE / EVIDENCE RECORD</span></div>
+          <div className="evidence-sheet-brand"><span className="evidence-mark">P.</span><span>PROBATIVE / CLAIM CHECK</span></div>
           <span className="evidence-sheet-date">12 JUN 2026</span>
         </div>
 
         <div className="evidence-question">
           <span className="evidence-label">QUESTION / 001</span>
-          <p>How quickly do we acknowledge a complaint?</p>
+          <p>What is our refund window?</p>
         </div>
 
         <div className="evidence-answer">
           <div className="evidence-answer-top">
-            <span className="evidence-label">VERIFIED RESPONSE</span>
+            <span className="evidence-label">AI-GENERATED ANSWER</span>
             <AnimatePresence mode="wait">
               <motion.span key={stale ? "stale" : "verified"} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }}
                 className={stale ? "evidence-status is-stale" : "evidence-status"}>
@@ -46,14 +46,14 @@ export function ProofCard() {
             </AnimatePresence>
           </div>
           <p className="evidence-answer-copy">
-            Complaints are acknowledged in writing within <mark className={stale ? "is-stale" : ""}>2 business days</mark> of receipt.
+            Customers can request a refund within <mark className={stale ? "is-stale" : ""}>30 days</mark> of purchase.
             <sup>1</sup>
           </p>
           <div className="evidence-citation">
             <div className="evidence-citation-number">1</div>
             <div className="evidence-citation-copy">
-              <strong>Complaints Handling Procedure</strong>
-              <span>§ 4.2 · Acknowledgement of complaints</span>
+              <strong>Customer Refund Policy</strong>
+              <span>§ 3.1 · Refund eligibility</span>
             </div>
             <span className="evidence-revision">REV 01</span>
           </div>
@@ -61,7 +61,7 @@ export function ProofCard() {
 
         <div className="evidence-foot">
           <div className="evidence-foot-item"><Fingerprint size={14} /><span>Signed receipt</span></div>
-          <div className="evidence-foot-item"><ShieldCheck size={14} /><span>1 of 1 claims checked</span></div>
+          <div className="evidence-foot-item"><ShieldCheck size={14} /><span>1 claim checked · 1 source matched</span></div>
           <span className="evidence-hash">SHA-256 · 8A4E…91C2</span>
         </div>
       </div>
@@ -85,7 +85,7 @@ export function ProofCard() {
           </motion.div>
         )}
       </AnimatePresence>
-      <div className="evidence-caption"><span>01 — ANSWER WITH ITS CHAIN OF EVIDENCE</span><ArrowDownRight size={14} /></div>
+      <div className="evidence-caption"><span>01 — CLAIM MATCHED TO AUTHORITATIVE SOURCE</span><ArrowDownRight size={14} /></div>
     </div>
   );
 }
@@ -93,20 +93,20 @@ export function ProofCard() {
 export function Hero({ onTry, onSignup }: { onTry: () => void; onSignup: () => void }) {
   return (
     <section className="landing-hero relative overflow-hidden">
-      <div className="hero-rail"><span>INDEPENDENT EVIDENCE INFRASTRUCTURE</span><span>BUILT FOR DECISIONS THAT MUST HOLD UP</span></div>
+      <div className="hero-rail"><span>AI ANSWER VERIFICATION INFRASTRUCTURE</span><span>CHECK CLAIMS. TRACE SOURCES. PRESERVE RESULTS.</span></div>
       <div className="hero-layout">
         <div className="hero-copy">
           <motion.div initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: .45 }}
-            className="hero-kicker"><span className="hero-kicker-dot" /> THE PROVENANCE LAYER</motion.div>
+            className="hero-kicker"><span className="hero-kicker-dot" /> THE VERIFICATION LAYER FOR AI</motion.div>
           <motion.h1 initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .6, delay: .05 }}>
-            An answer is only as good as <em>its evidence.</em>
+            Make every AI answer <em>show its work.</em>
           </motion.h1>
           <motion.p className="hero-description" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .5, delay: .14 }}>
-            Probative traces every claim to the source that supports it. It checks the passage, weighs conflicting records, and preserves a verifiable receipt of what was known at the time.
+            Probative verifies AI-generated claims against your trusted sources, flags contradictions and unsupported statements, and creates a verifiable record of what supports each answer.
           </motion.p>
           <motion.div className="hero-actions" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .5, delay: .22 }}>
             <button onClick={onSignup} className="hero-primary">Create a workspace <ArrowRight size={16} /></button>
-            <button onClick={onTry} className="hero-secondary">Explore the evidence <ArrowDownRight size={15} /></button>
+            <button onClick={onTry} className="hero-secondary">Explore a verification <ArrowDownRight size={15} /></button>
           </motion.div>
           <div className="hero-assurances">
             <span><BadgeCheck size={14} /> Claim-level verification</span>
@@ -118,7 +118,7 @@ export function Hero({ onTry, onSignup }: { onTry: () => void; onSignup: () => v
           <ProofCard />
         </motion.div>
       </div>
-      <div className="hero-bottomline"><span>01 / SOURCE</span><span>02 / RECONCILE</span><span>03 / VERIFY</span><span>04 / PRESERVE</span><span className="hero-bottomline-note">EVIDENCE, NOT ASSERTION.</span></div>
+      <div className="hero-bottomline"><span>01 / CLAIM</span><span>02 / SOURCE</span><span>03 / CHECK</span><span>04 / RECEIPT</span><span className="hero-bottomline-note">VERIFIED, NOT ASSUMED.</span></div>
     </section>
   );
 }
