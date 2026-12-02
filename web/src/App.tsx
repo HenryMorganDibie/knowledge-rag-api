@@ -1,6 +1,6 @@
 import {
   Activity, BookOpen, CreditCard, FileStack, FileText, Fingerprint, FlaskConical, KeyRound, Layers, LogOut, Menu, MessageSquareText,
-  Plug, Radar, Split, Users, Webhook, X, type LucideIcon,
+  Plug, Radar, Split, Sun, Moon, Users, Webhook, X, type LucideIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { API_BASE, API_CONFIGURED, call, type CollectionsResponse, type Exchange, type IntegrationStatus } from "./api";
@@ -80,6 +80,14 @@ export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [restoring, setRestoring] = useState(() => !!loadStoredKey());
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [theme, setTheme] = useState<"light" | "dark">(() => window.localStorage.getItem("probative-theme") === "dark" ? "dark" : "light");
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    window.localStorage.setItem("probative-theme", theme);
+  }, [theme]);
+
+  const toggleTheme = () => setTheme((current) => current === "light" ? "dark" : "light");
 
   useEffect(() => {
     const onHash = () => setPage(pageFromHash());
@@ -111,13 +119,13 @@ export default function App() {
     window.scrollTo({ top: 0 });
   }, []);
 
-  if (page === "home") return <Landing go={go} />;
+  if (page === "home") return <Landing go={go} theme={theme} onToggleTheme={toggleTheme} />;
 
   const apiState = !status ? "checking" : status.ok ? "connected" : "disconnected";
   const inConsole = CONSOLE_PAGES.has(page);
 
   return (
-    <div className="app-shell font-sans">
+    <div className="app-shell font-sans" data-theme={theme}>
       <aside className={cn("app-sidebar", mobileNavOpen && "is-open")}>
         <button type="button" onClick={() => go("home")} className="app-brand" aria-label="Probative home"><Logo /></button>
         <button type="button" className="app-mobile-toggle" aria-label={mobileNavOpen ? "Close navigation" : "Open navigation"} aria-expanded={mobileNavOpen} aria-controls="probative-app-navigation" onClick={() => setMobileNavOpen((open) => !open)}><span className="sr-only">{mobileNavOpen ? "Close navigation" : "Open navigation"}</span>{mobileNavOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}</button>
@@ -172,7 +180,7 @@ export default function App() {
             <span className="text-zinc-700">/</span>
             <span className="text-zinc-200">{TITLES[page]?.split(" · ")[1]}</span>
           </div>
-          <a className="app-topbar-link" href={`${API_BASE}/docs`} target="_blank" rel="noreferrer">API docs</a>
+          <div className="app-topbar-actions"><button type="button" className="theme-toggle" onClick={toggleTheme} aria-label={`Switch to ${theme === "light" ? "dark" : "light"} mode`} title={`Switch to ${theme === "light" ? "dark" : "light"} mode`}>{theme === "light" ? <Moon size={15} /> : <Sun size={15} />}<span>{theme === "light" ? "Dark" : "Light"}</span></button><a className="app-topbar-link" href={`${API_BASE}/docs`} target="_blank" rel="noreferrer">API docs</a></div>
         </header>
 
         <main className="app-main">
