@@ -1,5 +1,5 @@
 import { motion, useScroll, useTransform } from "framer-motion";
-import { ArrowRight, Github, Menu, X } from "lucide-react";
+import { ArrowRight, Github, Menu, Moon, Sun, X } from "lucide-react";
 import { useState } from "react";
 import { API_BASE } from "../api";
 import { Logo, cn } from "../brand";
@@ -15,7 +15,7 @@ const LINKS = [
   ["Pricing", "#pricing"],
 ];
 
-function Nav({ onTry, onConsole, onSignup }: { onTry: () => void; onConsole: () => void; onSignup: () => void }) {
+function Nav({ onTry, onConsole, onSignup, theme, onToggleTheme }: { onTry: () => void; onConsole: () => void; onSignup: () => void; theme: "light" | "dark"; onToggleTheme: () => void }) {
   const { scrollY } = useScroll();
   const bg = useTransform(scrollY, [0, 80], ["rgba(7,8,10,0)", "rgba(7,8,10,0.72)"]);
   const border = useTransform(scrollY, [0, 80], ["rgba(255,255,255,0)", "rgba(255,255,255,0.07)"]);
@@ -32,7 +32,7 @@ function Nav({ onTry, onConsole, onSignup }: { onTry: () => void; onConsole: () 
           ))}
         </nav>
         <div className="ml-auto hidden items-center gap-2 md:flex">
-          <button onClick={onTry} className="rounded-full px-3.5 py-1.5 text-[13.5px] text-zinc-300 hover:text-white">Sandbox</button>
+          <button onClick={onTry} className="landing-nav-link rounded-full px-3.5 py-1.5 text-[13.5px]">Sandbox</button>\n          <button type="button" className="theme-toggle" onClick={onToggleTheme} aria-label={`Switch to ${theme === "light" ? "dark" : "light"} mode`} title={`Switch to ${theme === "light" ? "dark" : "light"} mode`}>{theme === "light" ? <Moon size={15} /> : <Sun size={15} />}<span>{theme === "light" ? "Dark" : "Light"}</span></button>
           <button onClick={onConsole} className="rounded-full px-3.5 py-1.5 text-[13.5px] text-zinc-300 hover:text-white">Sign in</button>
           <button onClick={onSignup} className="inline-flex items-center gap-1.5 rounded-full bg-zinc-50 px-4 py-1.5 text-[13.5px] font-medium text-zinc-950 hover:bg-white">
             Start free <ArrowRight className="h-3.5 w-3.5" />
@@ -93,7 +93,7 @@ function Footer({ go }: { go: (p: string) => void }) {
   );
 }
 
-export function Landing({ go }: { go: (p: string) => void }) {
+export function Landing({ go, theme, onToggleTheme }: { go: (p: string) => void; theme: "light" | "dark"; onToggleTheme: () => void }) {
   const onTry = () => go("playground");
   const onConsole = () => go("ask");
   const onSignup = () => go("signup");
