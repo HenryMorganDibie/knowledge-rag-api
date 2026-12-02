@@ -410,7 +410,7 @@ footer.foot { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--b
 .landing-page header { color: var(--proof-ink); }
 .landing-page header > div:first-child { max-width: 1240px; }
 .landing-page header a, .landing-page header button { color: var(--proof-ink) !important; }
-.landing-page header button:last-child { background: var(--proof-blue) !important; color: #fff !important; border-radius: 5px !important; }
+.landing-page header button.bg-zinc-50 { background: var(--proof-blue) !important; color: #fff !important; border-radius: 5px !important; }
 .landing-page header > div + div { background: #f3f1e9 !important; border-color: var(--proof-rule) !important; }
 .landing-page .landing-hero { padding-top: 9rem !important; padding-bottom: 6rem !important; }
 .landing-page .landing-hero > .pointer-events-none:first-child {
@@ -1104,23 +1104,37 @@ html, body { background: var(--bg); color: var(--text); transition: background-c
 .landing-page[data-theme="dark"] footer a,
 .landing-page[data-theme="dark"] footer button { color: #aeb5c3 !important; }
 .landing-page[data-theme="dark"] header > div + div { background: #171a22 !important; }
-.landing-page[data-theme="dark"] header button:last-child { background: var(--proof-blue) !important; color: #171a22 !important; }
+.landing-page[data-theme="dark"] header button.bg-zinc-50 { background: var(--proof-blue) !important; color: #171a22 !important; }
 
 /* Restore legibility for app components that previously used fixed dark utility colours. */
-.app-shell[data-theme="light] .text-zinc-100 { color: #252a35 !important; }
-.app-shell[data-theme="light] .text-zinc-200 { color: #343b49 !important; }
-.app-shell[data-theme="light] .text-zinc-300 { color: #515967 !important; }
-.app-shell[data-theme="light] .text-zinc-400 { color: #626a77 !important; }
-.app-shell[data-theme="light] .text-zinc-500 { color: #747c89 !important; }
-.app-shell[data-theme="light] .border-white\/\[0\.06\] { border-color: var(--border) !important; }
-.app-shell[data-theme="light] .bg-ink-950, .app-shell[data-theme="light] .bg-ink-900\/70 { background: var(--surface) !important; }
-.app-shell[data-theme="light] .app-topbar-link { color: var(--text-2); }
-.app-shell[data-theme="light] .app-sidebar { background: var(--surface); }
-.app-shell[data-theme="light] .app-account, .app-shell[data-theme="light] .app-switcher { background: var(--surface-2); }
+.app-shell[data-theme="light"] .text-zinc-100 { color: #252a35 !important; }
+.app-shell[data-theme="light"] .text-zinc-200 { color: #343b49 !important; }
+.app-shell[data-theme="light"] .text-zinc-300 { color: #515967 !important; }
+.app-shell[data-theme="light"] .text-zinc-400 { color: #626a77 !important; }
+.app-shell[data-theme="light"] .text-zinc-500 { color: #747c89 !important; }
+.app-shell[data-theme="light"] .border-white\/\[0\.06\] { border-color: var(--border) !important; }
+.app-shell[data-theme="light"] .bg-ink-950, .app-shell[data-theme="light"] .bg-ink-900\/70 { background: var(--surface) !important; }
+.app-shell[data-theme="light"] .app-topbar-link { color: var(--text-2); }
+.app-shell[data-theme="light"] .app-sidebar { background: var(--surface); }
+.app-shell[data-theme="light"] .app-account, .app-shell[data-theme="light"] .app-switcher { background: var(--surface-2); }
 .app-shell[data-theme="dark"] .app-sidebar { background: #151821; }
 .app-shell[data-theme="dark"] .app-nav-item[aria-current="page"] { color: #edf0f7; }
 @media (max-width: 640px) {
   .app-topbar-actions { gap: 10px; }
   .theme-toggle span { display: none; }
   .theme-toggle { width: 34px; padding: 0; }
+}
+
+/* Theme-aware landing navigation and mobile drawer */
+.landing-page header { background-color: transparent; }
+.landing-page header > div + div { background: var(--proof-paper) !important; border-color: var(--proof-rule) !important; }
+.landing-page header a, .landing-page header button { color: var(--proof-ink) !important; }
+.landing-page header button.bg-zinc-50 { background: var(--proof-blue) !important; color: #fff !important; }
+.landing-page[data-theme="dark"] header button.bg-zinc-50 { background: var(--proof-blue) !important; color: #171a22 !important; }
+.landing-page[data-theme="dark"] header > div + div { background: #171a22 !important; }
+.landing-page[data-theme="dark"] header a,
+.landing-page[data-theme="dark"] header button { color: var(--proof-ink) !important; }
+.landing-page[data-theme="dark"] header button.bg-zinc-50 { color: #171a22 !important; }
+.landing-page[data-theme="light"] .landing-hero {
+  background: radial-gradient(ellipse at 82% 34%, rgba(40,79,199,.075), transparent 42%), linear-gradient(90deg, transparent 0 49.95%, rgba(32,35,44,.045) 50%, transparent 50.05%), var(--proof-paper) !important;
 }
