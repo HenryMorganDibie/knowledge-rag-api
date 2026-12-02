@@ -79,7 +79,15 @@ export default function App() {
   const [collections, setCollections] = useState<Exchange<CollectionsResponse> | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [restoring, setRestoring] = useState(() => !!loadStoredKey());
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);\n  const [theme, setTheme] = useState<"light" | "dark">(() => window.localStorage.getItem("probative-theme") === "dark" ? "dark" : "light");\n\n  useEffect(() => {\n    document.documentElement.dataset.theme = theme;\n    window.localStorage.setItem("probative-theme", theme);\n  }, [theme]);\n\n  const toggleTheme = () => setTheme((current) => current === "light" ? "dark" : "light");
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [theme, setTheme] = useState<"light" | "dark">(() => window.localStorage.getItem("probative-theme") === "dark" ? "dark" : "light");
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    window.localStorage.setItem("probative-theme", theme);
+  }, [theme]);
+
+  const toggleTheme = () => setTheme((current) => current === "light" ? "dark" : "light");
 
   useEffect(() => {
     const onHash = () => setPage(pageFromHash());
