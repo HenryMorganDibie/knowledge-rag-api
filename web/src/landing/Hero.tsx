@@ -34,7 +34,7 @@ export function ProofCard() {
 
   const stale = step === 3;
   return (
-    <div className="relative mx-auto w-full max-w-[560px]">
+    <div className="proof-card-shell relative mx-auto w-full max-w-[560px]">
       <div className="absolute -inset-10 -z-10 rounded-[40px] bg-[radial-gradient(closest-side,rgba(34,197,138,0.22),transparent)] blur-2xl" />
       <div className="border-gradient overflow-hidden rounded-2xl bg-ink-900/90 shadow-glow backdrop-blur">
         <div className="flex items-center gap-2 border-b border-white/[0.06] px-4 py-3">
@@ -49,7 +49,7 @@ export function ProofCard() {
           </span>
         </div>
 
-        <div className="space-y-4 p-5">
+        <div className="proof-card-body space-y-4 p-5">
           <div className="flex items-start gap-3">
             <div className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white/[0.06] text-[11px] font-medium text-zinc-300">AS</div>
             <div className="rounded-xl rounded-tl-sm bg-white/[0.05] px-3.5 py-2.5 text-[14px] text-zinc-200">
@@ -76,7 +76,7 @@ export function ProofCard() {
                   </div>
                 </div>
 
-                <div className="ml-10 flex items-center gap-2.5 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2">
+                <div className="proof-source ml-10 flex items-center gap-2.5 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2">
                   <FileText className="h-3.5 w-3.5 text-zinc-400" />
                   <span className="truncate text-[12.5px] text-zinc-300">Complaints Handling Procedure</span>
                   <span className="text-[12px] text-zinc-500">· Acknowledgement</span>
@@ -135,14 +135,14 @@ export function ProofCard() {
 
 export function Hero({ onTry, onSignup }: { onTry: () => void; onSignup: () => void }) {
   return (
-    <section className="relative overflow-hidden pb-24 pt-32 sm:pt-40">
+    <section className="landing-hero relative overflow-hidden pb-24 pt-32 sm:pt-40">
       <div className="pointer-events-none absolute inset-0 bg-grid mask-fade-b" />
       <div className="pointer-events-none absolute left-1/2 top-[-280px] h-[620px] w-[1100px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(74,222,158,0.16),transparent)]" />
 
       <div className="relative mx-auto grid max-w-6xl items-center gap-16 px-6 lg:grid-cols-[1.05fr_1fr]">
         <div>
           <motion.a href="#sources" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
-            className="group inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] py-1 pl-1 pr-3 text-[12.5px] text-zinc-300 hover:border-white/20">
+            className="hero-kicker group inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] py-1 pl-1 pr-3 text-[12.5px] text-zinc-300 hover:border-white/20">
             <span className="rounded-full bg-proof-400/15 px-2 py-0.5 font-medium text-proof-300">New</span>
             Records and live web sources, reconciled by authority
             <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
@@ -163,7 +163,7 @@ export function Hero({ onTry, onSignup }: { onTry: () => void; onSignup: () => v
           </motion.p>
 
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.25 }}
-            className="mt-9 flex flex-wrap items-center gap-3">
+            className="hero-actions mt-9 flex flex-wrap items-center gap-3">
             <button onClick={onSignup}
               className="group inline-flex items-center gap-2 rounded-full bg-zinc-50 px-5 py-2.5 text-[14px] font-medium text-zinc-950 shadow-[0_0_0_1px_rgba(255,255,255,0.1),0_8px_30px_-8px_rgba(74,222,158,0.5)] transition hover:bg-white">
               Start free <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
@@ -174,7 +174,7 @@ export function Hero({ onTry, onSignup }: { onTry: () => void; onSignup: () => v
             </button>
           </motion.div>
 
-          <div className="mt-10 flex flex-wrap gap-x-6 gap-y-2 text-[12.5px] text-zinc-500">
+          <div className="hero-points mt-10 flex flex-wrap gap-x-6 gap-y-2 text-[12.5px] text-zinc-500">
             {["Documents, records and live web", "Conflicts resolved by authority", "Every sentence verified", "Signed, verifiable receipts"].map((t) => (
               <span key={t} className="inline-flex items-center gap-1.5">
                 <span className="h-1 w-1 rounded-full bg-proof-400" /> {t}
