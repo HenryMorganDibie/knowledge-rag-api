@@ -325,6 +325,9 @@ footer.foot { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--b
 .plan-list { margin: 10px 0 0 18px; line-height: 1.7; list-style: disc; }
 
 
+/* Hidden on desktop; exposed only by the mobile navigation breakpoint. */
+.app-mobile-toggle { display: none; }
+
 /* ---------- intentional mobile experience ---------- */
 @media (max-width: 900px) {
   .app-shell { display: flex; flex-direction: column; }
