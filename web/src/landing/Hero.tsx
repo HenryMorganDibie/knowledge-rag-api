@@ -1,13 +1,9 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowDownRight, ArrowRight, BadgeCheck, FileText, Fingerprint, GitBranch, ShieldCheck, TriangleAlert } from "lucide-react";
+import { ArrowDownRight, ArrowRight, BadgeCheck, Fingerprint, GitBranch, ShieldCheck, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 
 const STEPS = 4;
 
-const evidence = [
-  { label: "Policy register", title: "Complaints Handling Procedure", detail: "Section 04 · Acknowledgement", revision: "REV 01", authority: "INTERNAL POLICY" },
-  { label: "Regulatory source", title: "Consumer Duty Guidance", detail: "Chapter 2 · Response standards", revision: "CURRENT", authority: "REGULATOR" },
-];
 
 export function ProofCard() {
   const reduce = useReducedMotion();
