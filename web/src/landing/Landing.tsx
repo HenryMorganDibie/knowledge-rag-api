@@ -17,8 +17,8 @@ const LINKS = [
 
 function Nav({ onTry, onConsole, onSignup, theme, onToggleTheme }: { onTry: () => void; onConsole: () => void; onSignup: () => void; theme: "light" | "dark"; onToggleTheme: () => void }) {
   const { scrollY } = useScroll();
-  const bg = useTransform(scrollY, [0, 80], ["rgba(7,8,10,0)", "rgba(7,8,10,0.72)"]);
-  const border = useTransform(scrollY, [0, 80], ["rgba(255,255,255,0)", "rgba(255,255,255,0.07)"]);
+  const bg = useTransform(scrollY, [0, 80], theme === "light" ? ["rgba(244,242,235,0)", "rgba(244,242,235,0.94)"] : ["rgba(23,26,34,0)", "rgba(23,26,34,0.94)"]);
+  const border = useTransform(scrollY, [0, 80], theme === "light" ? ["rgba(32,35,44,0)", "rgba(32,35,44,0.12)"] : ["rgba(235,239,248,0)", "rgba(235,239,248,0.12)"]);
   const [open, setOpen] = useState(false);
   return (
     <motion.header style={{ backgroundColor: bg, borderColor: border }}
@@ -49,6 +49,7 @@ function Nav({ onTry, onConsole, onSignup, theme, onToggleTheme }: { onTry: () =
               className="py-2 text-[15px] text-zinc-300">{label}</a>
           ))}
           <div className="mt-3 flex gap-2">
+            <button type="button" className="theme-toggle" onClick={onToggleTheme} aria-label={`Switch to ${theme === "light" ? "dark" : "light"} mode`}>{theme === "light" ? <Moon size={15} /> : <Sun size={15} />}<span>{theme === "light" ? "Dark mode" : "Light mode"}</span></button>
             <button onClick={onConsole} className="flex-1 rounded-full border border-white/12 py-2 text-[14px] text-zinc-100">Sign in</button>
             <button onClick={onSignup} className="flex-1 rounded-full bg-zinc-50 py-2 text-[14px] font-medium text-zinc-950">Start free</button>
           </div>
