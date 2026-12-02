@@ -1,6 +1,6 @@
 import {
-  Activity, BookOpen, CreditCard, FileStack, FileText, Fingerprint, FlaskConical, KeyRound, Layers, LogOut, MessageSquareText,
-  Plug, Radar, Split, Users, Webhook, type LucideIcon,
+  Activity, BookOpen, CreditCard, FileStack, FileText, Fingerprint, FlaskConical, KeyRound, Layers, LogOut, Menu, MessageSquareText,
+  Plug, Radar, Split, Users, Webhook, X, type LucideIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { API_BASE, API_CONFIGURED, call, type CollectionsResponse, type Exchange, type IntegrationStatus } from "./api";
@@ -79,6 +79,7 @@ export default function App() {
   const [collections, setCollections] = useState<Exchange<CollectionsResponse> | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [restoring, setRestoring] = useState(() => !!loadStoredKey());
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   useEffect(() => {
     const onHash = () => setPage(pageFromHash());
@@ -106,6 +107,7 @@ export default function App() {
   const go = useCallback((p: string) => {
     window.location.hash = p === "home" ? "" : p;
     if (p === "home") setPage("home");
+    setMobileNavOpen(false);
     window.scrollTo({ top: 0 });
   }, []);
 
