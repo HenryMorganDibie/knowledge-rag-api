@@ -888,3 +888,78 @@ footer.foot { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--b
 @media (prefers-reduced-motion: reduce) {
   .landing-page .hero-actions button { transition: none; }
 }
+
+
+/* Landing sections: restrained editorial system, not a card-template grid */
+.landing-page main > section:not(.landing-hero) {
+  position: relative;
+  padding-top: clamp(76px, 9vw, 124px) !important;
+  padding-bottom: clamp(76px, 9vw, 124px) !important;
+}
+.landing-page main > section:not(.landing-hero) > .mx-auto {
+  max-width: 1160px;
+}
+.landing-page main > section:not(.landing-hero) .font-mono.uppercase {
+  color: var(--proof-blue) !important;
+  font-size: 9px !important;
+  letter-spacing: .14em !important;
+}
+.landing-page main > section:not(.landing-hero) h2 {
+  max-width: 760px;
+  font-size: clamp(2.5rem, 4.5vw, 4rem) !important;
+  line-height: 1.03 !important;
+}
+.landing-page main > section:not(.landing-hero) p {
+  color: #686e79;
+}
+.landing-page main > section:not(.landing-hero) .border-gradient {
+  border: 1px solid rgba(32,35,44,.14) !important;
+  border-radius: 3px !important;
+  background: rgba(255,254,250,.72) !important;
+  box-shadow: none !important;
+}
+.landing-page main > section:not(.landing-hero) .border-gradient > .pointer-events-none {
+  display: none;
+}
+.landing-page main > section:not(.landing-hero) .border-gradient h3 {
+  color: #292e39 !important;
+  font-family: "IBM Plex Sans", "Helvetica Neue", sans-serif;
+  font-weight: 600 !important;
+  letter-spacing: -.025em;
+}
+.landing-page main > section:not(.landing-hero) .border-gradient p {
+  color: #68707d !important;
+}
+.landing-page main > section:not(.landing-hero) .rounded-full {
+  border-radius: 2px !important;
+}
+.landing-page main > section:not(.landing-hero) .rounded-xl,
+.landing-page main > section:not(.landing-hero) .rounded-lg {
+  border-radius: 3px !important;
+}
+.landing-page main > section:not(.landing-hero) .animate-marquee span {
+  color: #858995 !important;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 19px !important;
+  font-weight: 400 !important;
+}
+.landing-page main > section:not(.landing-hero).border-y {
+  background: #ebe9e1 !important;
+}
+.landing-page main > section:not(.landing-hero) pre {
+  border-radius: 2px !important;
+  background: #242936 !important;
+  color: #e7e8ec !important;
+}
+.landing-page footer {
+  padding-top: 8px;
+}
+@media (max-width: 640px) {
+  .landing-page main > section:not(.landing-hero) {
+    padding-top: 64px !important;
+    padding-bottom: 64px !important;
+  }
+  .landing-page main > section:not(.landing-hero) h2 {
+    font-size: clamp(2.25rem, 10vw, 3.2rem) !important;
+  }
+}
