@@ -118,9 +118,10 @@ export default function App() {
 
   return (
     <div className="app-shell font-sans">
-      <aside className="app-sidebar">
+      <aside className={cn("app-sidebar", mobileNavOpen && "is-open")}>
         <button type="button" onClick={() => go("home")} className="app-brand" aria-label="Probative home"><Logo /></button>
-        <nav aria-label="Sections" className="app-nav">
+        <button type="button" className="app-mobile-toggle" aria-label={mobileNavOpen ? "Close navigation" : "Open navigation"} aria-expanded={mobileNavOpen} aria-controls="probative-app-navigation" onClick={() => setMobileNavOpen((open) => !open)}><span className="sr-only">{mobileNavOpen ? "Close navigation" : "Open navigation"}</span>{mobileNavOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}</button>
+        <nav id="probative-app-navigation" aria-label="Sections" className="app-nav">
           {GROUPS.map((g) => (
             <div key={g.title} className="app-nav-group">
               <div className="app-nav-title">{g.title}</div>
